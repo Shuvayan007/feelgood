@@ -1,0 +1,77 @@
+{% extends 'base.html' %}
+{% load static %}
+{% block title %}Getting to know you — Feel Good{% endblock %}
+
+{% block content %}
+<div class="ob-chat-page" id="ob-root"
+     data-chat-url="{% url 'api_onboarding_chat' %}"
+     data-state-url="{% url 'api_onboarding_conversation' %}"
+     data-review-url="{% url 'onboarding_review' %}"
+     data-done-url="{% url 'onboarding_done' %}"
+     data-intro-url="{% url 'onboarding' %}"
+     data-login-url="{% url 'login' %}"
+     data-answer-url="{% url 'onboarding_answer' 'FIELD_ID' %}">
+
+  <div class="page-header">
+    <h1>Getting to know you</h1>
+    <p class="subtitle">Your answers are saved as you go. You can leave and sign back in to carry on.</p>
+  </div>
+
+  <div class="ob-progress" id="ob-progress">
+    <div class="flex justify-between text-sm">
+      <span id="ob-section-label" class="fw-600"></span>
+      <span id="ob-progress-label" class="text-muted">{{ progress.addressed }} of {{ progress.total }} covered</span>
+    </div>
+    <div class="progress" role="progressbar" aria-label="Onboarding progress"
+         aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ progress.percent }}" id="ob-progressbar">
+      <div class="progress-fill" id="ob-progress-fill" style="--progress: {{ progress.percent }}%"></div>
+    </div>
+    <ol class="ob-steps" id="ob-steps" aria-label="Sections"></ol>
+  </div>
+
+  <div class="ob-chat">
+    <div class="chat-messages ob-messages" id="ob-messages" role="log" aria-live="polite" aria-label="Conversation">
+      {% for msg in chat_messages %}
+        <div class="msg msg-multiline {% if msg.role == 'user' %}msg-user{% else %}msg-assistant{% endif %}">{{ msg.content }}</div>
+      {% endfor %}
+    </div>
+
+    <div class="ob-controls" id="ob-controls" aria-live="polite"></div>
+
+    {% if ui.kind == 'eligibility' %}
+      {# A plain form for the first question, so it can be answered when scripts are off or fail. The script removes it when it takes over. #}
+      <div class="ob-controls ob-fallback" id="ob-fallback">
+        <div class="ob-now">{{ ui.question }} {{ ui.why }}</div>
+        <form method="post" action="{% url 'onboarding_eligibility' %}" class="ob-options">
+          {% csrf_token %}
+          <input type="hidden" name="next" value="{% url 'onboarding_review' %}">
+          <button type="submit" name="adult" value="yes" class="ob-chip">Yes, I'm 18 or older</button>
+          <button type="submit" name="adult" value="no" class="ob-chip">No, I'm under 18</button>
+        </form>
+      </div>
+    {% endif %}
+
+    <form class="chat-input ob-form" id="ob-form" autocomplete="off">
+      <label for="ob-input" class="sr-only">Your reply</label>
+      <input type="text" id="ob-input" maxlength="1000" placeholder="Type your reply, or use the options above" autocomplete="off">
+      <button type="submit" class="btn btn-primary" id="ob-send">Send</button>
+    </form>
+
+    <div class="ob-footer text-sm">
+      <a href="{% url 'onboarding_review' %}" id="ob-review-link">Review my answers</a>
+      <span class="text-muted">Nothing here is medical advice, and you can skip anything personal.</span>
+    </div>
+
+    <noscript>
+      <div class="alert alert-warning">
+        This conversation needs JavaScript. You can still answer every question without it:
+        {% if ui.kind == 'eligibility' %}confirm your age above, then {% endif %}<a href="{% url 'onboarding_review' %}">open the list of questions</a>.
+      </div>
+    </noscript>
+  </div>
+
+  {{ ui|json_script:"ob-ui" }}
+</div>
+{% endblock %}
+
+{% block extra_js %}<script src="{% static 'js/onboarding.js' %}"></script>{% endblock %}

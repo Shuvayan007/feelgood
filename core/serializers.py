@@ -36,13 +36,32 @@ class LoginSerializer(serializers.Serializer):
 
 class ProfileSerializer(serializers.ModelSerializer):
     email = serializers.EmailField(source='user.email', read_only=True)
+    # Derived by the canonical service from the live answers. Never writable: completion
+    # is server-controlled.
+    onboarding_completed = serializers.SerializerMethodField()
+    eligibility = serializers.SerializerMethodField()
 
     class Meta:
         model = UserProfile
         fields = [
             'email', 'display_name', 'age_range', 'timezone',
             'schedule_type', 'available_hours_per_week',
-            'onboarding_completed', 'profile_data', 'privacy_settings',
+            'onboarding_completed', 'eligibility', 'profile_data', 'privacy_settings',
             'created_at', 'updated_at',
         ]
-        read_only_fields = ['created_at', 'updated_at']
+        # profile_data / privacy_settings are unvalidated legacy JSON, kept for review only.
+        read_only_fields = ['profile_data', 'privacy_settings', 'created_at', 'updated_at']
+
+    def get_onboarding_completed(self, obj):
+        return self._snapshot(obj).onboarded
+
+    def get_eligibility(self, obj):
+        return self._snapshot(obj).eligibility
+
+    def _snapshot(self, obj):
+        from onboarding.services import ProfileService
+
+        cache = self.__dict__.setdefault('_snapshots', {})
+        if obj.pk not in cache:
+            cache[obj.pk] = ProfileService(obj.user).snapshot()
+        return cache[obj.pk]

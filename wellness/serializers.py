@@ -1,9 +1,15 @@
 from rest_framework import serializers
 
+from core.fields import OwnedPrimaryKeyRelatedField
+from goals.models import Goal
+
 from .models import WellnessRecord
 
 
 class WellnessRecordSerializer(serializers.ModelSerializer):
+    goal = OwnedPrimaryKeyRelatedField(
+        queryset=Goal.objects.all(), required=False, allow_null=True,
+    )
     record_type_display = serializers.CharField(
         source='get_record_type_display', read_only=True
     )

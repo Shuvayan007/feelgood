@@ -1,5 +1,7 @@
 from rest_framework import serializers
 
+from core.fields import OwnedPrimaryKeyRelatedField
+
 from .models import ExpenseCategory, FinancialRecord, Budget
 
 
@@ -15,6 +17,9 @@ class ExpenseCategorySerializer(serializers.ModelSerializer):
 
 
 class FinancialRecordSerializer(serializers.ModelSerializer):
+    category = OwnedPrimaryKeyRelatedField(
+        queryset=ExpenseCategory.objects.all(), required=False, allow_null=True,
+    )
     category_name = serializers.CharField(
         source='category.name', read_only=True, default=None
     )

@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+{% block title %}{{ section.title }} — Feel Good{% endblock %}
+
+{% block content %}
+<a class="back-link" href="{{ next }}">&larr; Back</a>
+
+<div class="page-header">
+  <h1>{{ field.question }}</h1>
+  <p class="subtitle">
+    {{ section.title }}
+    {% if field.is_sensitive %}&middot; personal and optional{% endif %}
+  </p>
+</div>
+
+<div class="card ob-answer">
+  {% if error %}
+    <div class="alert alert-error mb-2" role="alert"><span>{{ error }}</span></div>
+  {% endif %}
+
+  {% if field.why %}<p class="text-sm text-muted mb-2">{{ field.why }}</p>{% endif %}
+
+  <p class="text-sm mb-2">
+    <span class="ob-status ob-status-{{ status }}">{{ status_label }}</span>
+    {% if current_text %}<strong>{{ current_text }}</strong>{% endif %}
+    {% if source_label %}<span class="text-muted">({{ source_label }})</span>{% endif %}
+  </p>
+
+  <form method="post">
+    {% csrf_token %}
+    <input type="hidden" name="next" value="{{ next }}">
+    {% include 'onboarding/_widget.html' %}
+
+    <div class="ob-actions mt-2">
+      <button type="submit" name="action" value="save" class="btn btn-primary">Save answer</button>
+      {% if has_draft %}
+        <button type="submit" name="action" value="accept" class="btn btn-secondary" formnovalidate>Use the suggestion</button>
+        <button type="submit" name="action" value="discard" class="btn btn-secondary" formnovalidate>Discard the suggestion</button>
+      {% endif %}
+    </div>
+
+    {% if can_skip %}
+      <div class="ob-actions ob-actions-quiet mt-2">
+        {% if not has_value %}
+          <button type="submit" name="action" value="skip" class="btn btn-secondary btn-sm" formnovalidate>Skip for now</button>
+        {% endif %}
+        <button type="submit" name="action" value="decline" class="btn btn-secondary btn-sm" formnovalidate>I'd rather not say</button>
+        {% if has_value %}
+          <button type="submit" name="action" value="clear" class="btn btn-danger btn-sm" formnovalidate>Remove my answer</button>
+        {% endif %}
+      </div>
+    {% else %}
+      <p class="text-sm text-muted mt-2">This one is needed to personalise things, so it can't be skipped.</p>
+    {% endif %}
+  </form>
+</div>
+{% endblock %}

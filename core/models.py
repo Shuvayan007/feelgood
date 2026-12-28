@@ -41,6 +41,16 @@ class User(AbstractBaseUser, PermissionsMixin):
 
 
 class UserProfile(models.Model):
+    """Identity-level profile record, one per user.
+
+    The questionnaire answers are canonical in ``onboarding.ProfileAnswer``. The
+    columns ``display_name``, ``age_range``, ``timezone``, ``schedule_type`` and
+    ``available_hours_per_week`` are read-optimised mirrors of those answers: they
+    are written only by ``onboarding.services.ProfileService`` and must not be
+    assigned directly. Onboarding completion is derived by that service, never
+    stored here.
+    """
+
     user = models.OneToOneField(User, on_delete=models.CASCADE, related_name='profile')
     display_name = models.CharField(max_length=100, blank=True)
     age_range = models.CharField(max_length=20, blank=True)
@@ -49,7 +59,11 @@ class UserProfile(models.Model):
     available_hours_per_week = models.DecimalField(
         max_digits=4, decimal_places=1, null=True, blank=True
     )
-    onboarding_completed = models.BooleanField(default=False)
+    legacy_onboarding_completed = models.BooleanField(
+        default=False, editable=False,
+        help_text='Completion flag from before the questionnaire existed. '
+                  'Kept for review only; it is never used to grant access.',
+    )
     profile_data = models.JSONField(default=dict, blank=True)
     privacy_settings = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)

@@ -1,0 +1,60 @@
+{% extends 'base.html' %}
+{% block title %}Getting started — Feel Good{% endblock %}
+
+{% block content %}
+<div class="ob-intro">
+  <div class="card ob-card">
+    <div class="ob-icon" aria-hidden="true">&#9672;</div>
+    <h1>Let's get to know you</h1>
+
+    {% if ineligible %}
+      <p class="ob-lead">{{ underage_message }}</p>
+      <form method="post" action="{% url 'onboarding_eligibility' %}">
+        {% csrf_token %}
+        <input type="hidden" name="adult" value="yes">
+        <button type="submit" class="btn btn-secondary">I chose that by mistake: I'm 18 or older</button>
+      </form>
+    {% else %}
+      <p class="ob-lead">
+        To suggest exercise and nutrition that fit your life, your mentor first needs to
+        know a little about you. It's a short conversation, one topic at a time.
+      </p>
+
+      <h2 class="ob-heading">What we'll talk about</h2>
+      <ol class="ob-topics">
+        {% for s in sections %}
+          <li>
+            <strong>{{ s.title }}</strong>
+            {% if s.sensitive %}<span class="badge badge-muted">Includes optional personal questions</span>{% endif %}
+            <span class="text-muted text-sm">{{ s.summary }}</span>
+          </li>
+        {% endfor %}
+      </ol>
+
+      <ul class="ob-points">
+        <li><strong>Personal questions are optional.</strong> You can skip a question, or tell us you'd rather not say. Health and safety questions are always optional.</li>
+        <li><strong>Your progress is saved.</strong> Stop whenever you like and sign back in later: you'll continue where you left off, and you can go back to change an answer.</li>
+        <li><strong>Finish this first.</strong> The rest of Feel Good (dashboard, goals, habits and more) opens once you've completed this and confirmed your answers.</li>
+        <li><strong>How your answers are handled.</strong> They're stored in your Feel Good account, and your messages in this chat are processed by an AI service so that I can understand your replies. I don't give medical advice.</li>
+      </ul>
+
+      {% if status == 'in_progress' %}
+        <p class="text-sm text-muted ob-resume">
+          You've already covered {{ progress.addressed }} of {{ progress.total }} questions.
+        </p>
+      {% endif %}
+
+      <form method="post" action="{% url 'onboarding_start' %}">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-primary ob-start">
+          {% if has_conversation or status == 'in_progress' %}Continue{% else %}Start{% endif %}
+        </button>
+      </form>
+
+      {% if status == 'in_progress' %}
+        <p class="text-sm mt-2"><a href="{% url 'onboarding_review' %}">Prefer a form? See every question and answer them one by one.</a></p>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

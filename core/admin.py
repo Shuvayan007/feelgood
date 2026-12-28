@@ -24,6 +24,17 @@ class UserAdmin(BaseUserAdmin):
 
 @admin.register(UserProfile)
 class UserProfileAdmin(admin.ModelAdmin):
-    list_display = ['user', 'display_name', 'timezone', 'onboarding_completed']
-    list_filter = ['onboarding_completed']
+    list_display = ['user', 'display_name', 'timezone', 'onboarding_state']
     search_fields = ['user__email', 'display_name']
+    # These mirror questionnaire answers and are maintained by ProfileService; editing
+    # them here would put them out of step with the canonical answers.
+    readonly_fields = [
+        'display_name', 'age_range', 'timezone', 'schedule_type', 'available_hours_per_week',
+        'legacy_onboarding_completed', 'profile_data', 'privacy_settings', 'created_at', 'updated_at',
+    ]
+
+    @admin.display(description='Onboarding')
+    def onboarding_state(self, obj):
+        from onboarding.services import onboarding_status
+
+        return onboarding_status(obj.user).replace('_', ' ')
