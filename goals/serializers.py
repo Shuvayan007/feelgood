@@ -1,6 +1,14 @@
 from rest_framework import serializers
 
+from core.fields import OwnedPrimaryKeyRelatedField
+
 from .models import LifeDirection, Goal, Milestone, Action, GoalRevision
+
+
+def own_life_direction():
+    return OwnedPrimaryKeyRelatedField(
+        queryset=LifeDirection.objects.all(), required=False, allow_null=True,
+    )
 
 
 class ActionSerializer(serializers.ModelSerializer):
@@ -27,6 +35,7 @@ class MilestoneSerializer(serializers.ModelSerializer):
 
 class GoalSerializer(serializers.ModelSerializer):
     milestones = MilestoneSerializer(many=True, read_only=True)
+    life_direction = own_life_direction()
     category_display = serializers.CharField(
         source='get_category_display', read_only=True
     )
@@ -47,6 +56,8 @@ class GoalSerializer(serializers.ModelSerializer):
 
 
 class GoalCreateSerializer(serializers.ModelSerializer):
+    life_direction = own_life_direction()
+
     class Meta:
         model = Goal
         fields = [

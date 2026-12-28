@@ -11,7 +11,7 @@
 <div class="section">
   <div class="section-title">
     Personal Information
-    {% if profile and profile.onboarding_completed %}
+    {% if onboarding_completed %}
       <span class="badge badge-success">Onboarding complete</span>
     {% else %}
       <span class="badge badge-secondary">
@@ -21,6 +21,12 @@
   </div>
 
   <div class="card">
+    {% if error %}
+    <div class="alert alert-error mb-2">
+      <span>{{ error }}</span>
+      <button class="dismiss" aria-label="Dismiss">&times;</button>
+    </div>
+    {% endif %}
     <form method="post" action="{% url 'profile' %}">
       {% csrf_token %}
       <div class="grid-2 gap-2">
@@ -56,7 +62,7 @@
           <label for="id_available_hours">Available hours per week</label>
           <input type="number" id="id_available_hours" name="available_hours_per_week"
                  class="form-control" step="0.5" min="0" max="168"
-                 value="{{ profile.available_hours_per_week|default:'' }}"
+                 value="{% if profile.available_hours_per_week is not None %}{{ profile.available_hours_per_week|stringformat:'s' }}{% endif %}"
                  placeholder="How many hours can you dedicate?">
         </div>
         <div class="form-group">
@@ -74,6 +80,11 @@
         <button type="submit" class="btn btn-primary">Save Changes</button>
       </div>
     </form>
+    {% if eligibility == 'adult_confirmed' %}
+    <p class="text-sm mt-2">
+      <a href="{% url 'onboarding_review' %}">Review, correct or remove any of your onboarding answers</a>
+    </p>
+    {% endif %}
   </div>
 </div>
 
@@ -85,7 +96,7 @@
       Control what data the mentor can access. These settings affect how personalized your experience is.
     </p>
     <p class="text-sm text-muted">
-      Privacy controls will be available in a future update. All your data is stored securely and never shared.
+      Privacy controls will be available in a future update. Your answers are stored in your Feel Good account, and the messages you send in a chat are processed by an AI service so that your mentor can reply.
     </p>
   </div>
 </div>

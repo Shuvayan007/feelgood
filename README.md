@@ -395,6 +395,8 @@ Older conversation history can be summarized, while important facts are extracte
 
 **Important:** Numerical claims and factual answers must be grounded in authoritative records. For example, monthly workout counts must be calculated from workout records, not inferred from conversation summaries.
 
+Implemented so far: each mentor reply is given the signed-in user's own recent conversation (bounded, ordered by `(created_at, id)`, with the current message sent exactly once), an optional summary of older messages, a minimal subset of confirmed, non-sensitive profile values, active goals and a few verified memories. Memories are things the user said, checked by the server against their own words, with provenance and expiry; they never write the profile. Deleting a conversation removes its messages, its summary and the memories taken from it, and keeps the confirmed profile. Sending a message is safe to repeat (a client-generated `turn_key`, one turn in flight per conversation, explicit failed and retryable turns, no transaction held over the model call), and a fixed safety notice replaces the model for messages that describe a possible medical emergency. The rules, budgets and settings are in [docs/chat-context.md](docs/chat-context.md); what is stored, sent to the provider and still to be reviewed is in [docs/privacy-and-operations.md](docs/privacy-and-operations.md); how to roll it out and back is in [docs/rollout.md](docs/rollout.md).
+
 ---
 
 ## 🗄️ Data Architecture
@@ -408,9 +410,10 @@ The `pgvector` extension is planned for semantic retrieval where appropriate.
 | Domain | Models | Purpose |
 |---|---|---|
 | Identity | `User`, `UserProfile` | Authentication, preferences, and user context. |
+| Profile and onboarding | `ProfileAnswer`, `ProfileAnswerDraft`, `OnboardingSession` | Versioned questionnaire answers with status and provenance, unconfirmed suggestions, and onboarding progress. See [docs/profile-contract.md](docs/profile-contract.md). |
 | Goals | `LifeDirection`, `Goal`, `Milestone`, `Action` | Goal hierarchy, planning, and execution. |
 | Conversations | `Conversation`, `Message` | Message history, conversation purpose, and summaries. |
-| Memory | `Memory`, `ConversationSummary` | Structured facts, summaries, and optional semantic memories. |
+| Memory | `MemoryEntry`, `ConversationSummary` | Verified, user-scoped memories with provenance and expiry, and a summary of a conversation's older messages. See [docs/chat-context.md](docs/chat-context.md). |
 | Habits | `Habit`, `HabitLog` | Habit definitions, completions, and consistency. |
 | Finance | `ExpenseCategory`, `FinancialRecord`, `Budget` | Income, expenses, categories, and budget tracking. |
 | Wellness | `WellnessRecord` | Workout, measurement, nutrition, and sleep records. |
@@ -445,6 +448,8 @@ Representative endpoint groups:
 WebSocket communication is planned for streaming mentor responses. REST remains the primary interface for persisted application data.
 
 The final API contract, authentication details, and request/response schemas will be documented as the endpoints are implemented.
+
+Implemented so far: the shared user profile and the conversational onboarding questionnaire. `GET /api/profile/v1/` is the versioned, authenticated, user-scoped read contract for other applications, and `/api/onboarding/` drives the questionnaire. Until a user has completed onboarding, one shared access policy confines them (pages and APIs alike) to sign-in, onboarding and reviewing their own answers; other API calls receive a `403` JSON `onboarding_required` response. The model only phrases questions and reads replies into suggestions: the server validates every answer, and nothing becomes part of the profile until the user confirms the review. The contract, access policy, onboarding flow, field ownership and the migration and versioning policy are documented in [docs/profile-contract.md](docs/profile-contract.md).
 
 ---
 
@@ -666,7 +671,7 @@ AZURE_OPENAI_DEPLOYMENT=
 AZURE_OPENAI_API_VERSION=
 ```
 
-These are illustrative configuration names. The actual settings will be defined by the implementation.
+These are illustrative configuration names. The actual settings are listed, with their defaults, in [`.env.example`](.env.example).
 
 **Do not commit real API keys, database credentials, or production secrets.** Production secrets should be managed through Azure's supported secret-management and identity mechanisms.
 

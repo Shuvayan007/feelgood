@@ -1,5 +1,8 @@
 from rest_framework import serializers
 
+from core.fields import OwnedPrimaryKeyRelatedField
+from goals.models import Goal
+
 from .models import Habit, HabitLog
 
 
@@ -11,6 +14,9 @@ class HabitLogSerializer(serializers.ModelSerializer):
 
 
 class HabitSerializer(serializers.ModelSerializer):
+    goal = OwnedPrimaryKeyRelatedField(
+        queryset=Goal.objects.all(), required=False, allow_null=True,
+    )
     current_streak = serializers.SerializerMethodField()
     completion_rate = serializers.SerializerMethodField()
     recent_logs = HabitLogSerializer(source='logs', many=True, read_only=True)

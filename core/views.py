@@ -1,14 +1,28 @@
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.password_validation import validate_password
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.shortcuts import render, redirect
+from rest_framework import serializers as drf_serializers
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
+from onboarding import access
+from onboarding.errors import OnboardingError, ProfileEditRejected
+from onboarding.services import ProfileService
+
 from .models import User, UserProfile
 from .serializers import RegisterSerializer, LoginSerializer, ProfileSerializer
+
+# Profile columns that mirror questionnaire answers. Edits to these go through
+# ProfileService so validation, eligibility and provenance stay consistent.
+MANAGED_PROFILE_FIELDS = (
+    'display_name', 'age_range', 'timezone', 'schedule_type', 'available_hours_per_week',
+)
 
 
 # ── API Views ────────────────────────────────────────────────────
@@ -29,6 +43,8 @@ class RegisterView(APIView):
                 'refresh': str(refresh),
                 'access': str(refresh.access_token),
             },
+            # Everything except authentication and onboarding is closed until it is done.
+            'onboarding': access.summary(user),
         }, status=status.HTTP_201_CREATED)
 
 
@@ -55,6 +71,7 @@ class LoginView(APIView):
                 'refresh': str(refresh),
                 'access': str(refresh.access_token),
             },
+            'onboarding': access.summary(user),
         })
 
 
@@ -72,18 +89,29 @@ class ProfileAPIView(APIView):
         return Response(serializer.data)
 
     def put(self, request):
-        profile, _ = UserProfile.objects.get_or_create(user=request.user)
-        serializer = ProfileSerializer(profile, data=request.data)
-        serializer.is_valid(raise_exception=True)
-        serializer.save()
-        return Response(serializer.data)
+        return self._update(request, partial=False)
 
     def patch(self, request):
+        return self._update(request, partial=True)
+
+    def _update(self, request, *, partial):
         profile, _ = UserProfile.objects.get_or_create(user=request.user)
-        serializer = ProfileSerializer(profile, data=request.data, partial=True)
+        serializer = ProfileSerializer(profile, data=request.data, partial=partial)
         serializer.is_valid(raise_exception=True)
-        serializer.save()
-        return Response(serializer.data)
+        changes = {
+            name: value for name, value in serializer.validated_data.items()
+            if name in MANAGED_PROFILE_FIELDS
+        }
+        try:
+            ProfileService(request.user).apply_profile_edit(changes)
+        except ProfileEditRejected as rejected:
+            raise drf_serializers.ValidationError({
+                attr: [payload['detail']] for attr, payload in rejected.extra['errors'].items()
+            })
+        except OnboardingError as error:
+            return Response(error.as_payload(), status=error.http_status)
+        profile.refresh_from_db()
+        return Response(ProfileSerializer(profile).data)
 
 
 class DashboardAPIView(APIView):
@@ -143,40 +171,57 @@ def dashboard_view(request):
     })
 
 
+def _requested_next(request) -> str:
+    return request.POST.get('next') or request.GET.get('next') or ''
+
+
 def login_view(request):
+    requested = _requested_next(request)
     if request.user.is_authenticated:
-        return redirect('dashboard')
+        return redirect(access.after_sign_in_url(request, request.user, requested))
     error = None
     if request.method == 'POST':
-        email = request.POST.get('email', '')
+        email = request.POST.get('email', '').strip()
         password = request.POST.get('password', '')
-        user = authenticate(request, username=email, password=password)
+        # A blank password is never valid, whatever a stored hash says.
+        user = authenticate(request, username=email, password=password) if email and password else None
         if user is not None:
             login(request, user)
-            next_url = request.GET.get('next', 'dashboard')
-            return redirect(next_url)
+            return redirect(access.after_sign_in_url(request, user, requested))
         error = 'Invalid email or password.'
-    return render(request, 'core/login.html', {'error': error})
+    return render(request, 'core/login.html', {
+        'error': error,
+        'next': requested if access.safe_local_url(request, requested) else '',
+    })
 
 
 def register_view(request):
     if request.user.is_authenticated:
-        return redirect('dashboard')
+        return redirect(access.after_sign_in_url(request, request.user))
     error = None
+    email = ''
     if request.method == 'POST':
-        email = request.POST.get('email', '')
-        password = request.POST.get('password', '')
-        password_confirm = request.POST.get('password_confirm', '')
-        if password != password_confirm:
+        email = request.POST.get('email', '').strip()
+        password = request.POST.get('password1', '')
+        password_confirm = request.POST.get('password2', '')
+        if not email:
+            error = 'Enter your email address.'
+        elif password != password_confirm:
             error = 'Passwords do not match.'
         elif User.objects.filter(email=email).exists():
             error = 'An account with this email already exists.'
         else:
-            user = User.objects.create_user(email=email, password=password)
-            UserProfile.objects.create(user=user)
-            login(request, user)
-            return redirect('onboarding')
-    return render(request, 'core/register.html', {'error': error})
+            try:
+                validate_email(email)
+                validate_password(password, user=User(email=email))
+            except ValidationError as problem:
+                error = ' '.join(problem.messages)
+            else:
+                user = User.objects.create_user(email=email, password=password)
+                UserProfile.objects.create(user=user)
+                login(request, user)
+                return redirect(access.after_sign_in_url(request, user))
+    return render(request, 'core/register.html', {'error': error, 'email': email})
 
 
 def logout_view(request):
@@ -184,21 +229,46 @@ def logout_view(request):
     return redirect('login')
 
 
+def _profile_changes_from_form(post):
+    """Translate the profile form into edits; returns (changes, error message or None)."""
+    changes = {}
+    for name in ('display_name', 'age_range', 'timezone', 'schedule_type'):
+        if name in post:
+            changes[name] = post[name]
+    if 'available_hours_per_week' in post:
+        raw = post['available_hours_per_week'].strip()
+        if raw:
+            try:
+                changes['available_hours_per_week'] = float(raw)
+            except ValueError:
+                return {}, 'Enter your available hours as a number.'
+        else:
+            changes['available_hours_per_week'] = None
+    return changes, None
+
+
 @login_required
 def profile_view(request):
     profile, _ = UserProfile.objects.get_or_create(user=request.user)
+    service = ProfileService(request.user)
     saved = False
+    error = None
     if request.method == 'POST':
-        profile.display_name = request.POST.get('display_name', profile.display_name)
-        profile.age_range = request.POST.get('age_range', profile.age_range)
-        profile.timezone = request.POST.get('timezone', profile.timezone)
-        profile.schedule_type = request.POST.get('schedule_type', profile.schedule_type)
-        hours = request.POST.get('available_hours_per_week')
-        if hours:
+        changes, error = _profile_changes_from_form(request.POST)
+        if error is None:
             try:
-                profile.available_hours_per_week = float(hours)
-            except ValueError:
-                pass
-        profile.save()
-        saved = True
-    return render(request, 'core/profile.html', {'profile': profile, 'saved': saved})
+                service.apply_profile_edit(changes)
+                saved = True
+            except ProfileEditRejected as rejected:
+                error = next(iter(rejected.extra['errors'].values()))['detail']
+            except OnboardingError as blocked:
+                error = blocked.message
+            profile.refresh_from_db()
+    snapshot = service.snapshot()
+    return render(request, 'core/profile.html', {
+        'profile': profile,
+        'saved': saved,
+        'error': error,
+        'onboarding_completed': snapshot.onboarded,
+        'eligibility': snapshot.eligibility,
+    })

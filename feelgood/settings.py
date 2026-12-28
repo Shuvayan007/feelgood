@@ -21,6 +21,32 @@ ALLOWED_HOSTS = os.environ.get(
 ).split(',')
 
 
+def env_flag(name, default):
+    return os.environ.get(name, str(default)).strip().lower() == 'true'
+
+
+# Transport and cookies. Cookies travel only over HTTPS once DEBUG is off (override with
+# SESSION_COOKIE_SECURE / CSRF_COOKIE_SECURE=false for a plain-HTTP test deployment).
+# CSRF_COOKIE_HTTPONLY stays False on purpose: the page scripts read the token from it.
+SESSION_COOKIE_SECURE = env_flag('SESSION_COOKIE_SECURE', not DEBUG)
+CSRF_COOKIE_SECURE = env_flag('CSRF_COOKIE_SECURE', not DEBUG)
+SECURE_SSL_REDIRECT = env_flag('SECURE_SSL_REDIRECT', False)
+SECURE_HSTS_SECONDS = int(os.environ.get('SECURE_HSTS_SECONDS', '0'))
+if env_flag('TRUST_PROXY_SSL_HEADER', False):
+    # Only behind a proxy that sets and strips this header (for example Azure App Service).
+    SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
+# The largest request body accepted, in bytes (see core/middleware.py). Chat messages and
+# questionnaire answers are limited far below this by their own rules.
+REQUEST_MAX_BYTES = int(os.environ.get('REQUEST_MAX_BYTES', 256 * 1024))
+DATA_UPLOAD_MAX_MEMORY_SIZE = REQUEST_MAX_BYTES
+
+# Set to true only when the responsible owner has completed the legal and privacy review of
+# processing users' wellness and health information (docs/privacy-and-operations.md). It
+# changes nothing at runtime: `manage.py check --deploy` reports until it is set.
+PRIVACY_REVIEW_COMPLETED = env_flag('PRIVACY_REVIEW_COMPLETED', False)
+
+
 INSTALLED_APPS = [
     'django.contrib.admin',
     'django.contrib.auth',
@@ -39,16 +65,23 @@ INSTALLED_APPS = [
     'finance',
     'wellness',
     'memory',
+    'onboarding',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    # Before anything reads a request body: see core/middleware.py.
+    'core.middleware.RequestSizeLimitMiddleware',
+    'core.middleware.NoStoreMiddleware',
     'corsheaders.middleware.CorsMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
+    # After authentication: decides what a signed-in user who has not finished onboarding
+    # may reach. See onboarding/access.py.
+    'onboarding.middleware.OnboardingAccessMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
@@ -65,6 +98,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'onboarding.context_processors.onboarding',
             ],
         },
     },
@@ -140,7 +174,25 @@ AZURE_OPENAI_ENDPOINT = os.environ.get('AZURE_OPENAI_ENDPOINT', '')
 AZURE_OPENAI_API_KEY = os.environ.get('AZURE_OPENAI_API_KEY', '')
 AZURE_OPENAI_DEPLOYMENT = os.environ.get('AZURE_OPENAI_DEPLOYMENT', 'gpt-4o')
 AZURE_OPENAI_API_VERSION = os.environ.get('AZURE_OPENAI_API_VERSION', '2024-08-01-preview')
+# Default seconds to wait for the provider when a caller does not choose its own timeout.
+LLM_TIMEOUT_SECONDS = float(os.environ.get('LLM_TIMEOUT_SECONDS', '20'))
 
 # Login
 LOGIN_URL = '/login/'
 LOGIN_REDIRECT_URL = '/dashboard/'
+
+# Onboarding
+# Users must finish the onboarding questionnaire before reaching the rest of the app
+# (see onboarding/access.py). Set ONBOARDING_GATE_ENABLED=false to roll the migrations out
+# first and switch the gate on afterwards; it is on unless explicitly disabled.
+ONBOARDING_GATE_ENABLED = os.environ.get('ONBOARDING_GATE_ENABLED', 'True').lower() != 'false'
+# Seconds to wait for the language model when interpreting an onboarding answer.
+ONBOARDING_LLM_TIMEOUT_SECONDS = float(os.environ.get('ONBOARDING_LLM_TIMEOUT_SECONDS', '20'))
+
+# Mentor chat context and memory (see docs/chat-context.md).
+# Switch remembering (extraction and use of memories) or conversation summaries off without
+# a deploy. Everything else about the context is bounded by the limits in mentor/limits.py.
+MENTOR_MEMORY_ENABLED = os.environ.get('MENTOR_MEMORY_ENABLED', 'True').lower() != 'false'
+MENTOR_SUMMARY_ENABLED = os.environ.get('MENTOR_SUMMARY_ENABLED', 'True').lower() != 'false'
+# Optional overrides for those limits, for example {'history_tokens': 2000}.
+MENTOR_CONTEXT = {}

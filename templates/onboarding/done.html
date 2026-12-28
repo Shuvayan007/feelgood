@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block title %}You're all set — Feel Good{% endblock %}
+
+{% block content %}
+<div class="ob-intro">
+  <div class="card ob-card">
+    <div class="ob-icon ob-icon-done" aria-hidden="true">&#10003;</div>
+    <h1>You're all set</h1>
+    <p class="ob-lead">Thanks for sharing. Your answers are saved, and the rest of Feel Good is now open.</p>
+
+    {% if missing_safety %}
+      <div class="callout" role="note">
+        <div class="callout-title">Some health and safety details are missing</div>
+        <p>
+          Without them, future suggestions for exercise and food may be more general or
+          more cautious. You can add them any time from your profile:
+        </p>
+        <ul class="ob-points">
+          {% for m in missing_safety %}<li>{{ m.label }}</li>{% endfor %}
+        </ul>
+      </div>
+    {% endif %}
+
+    <p class="text-sm text-muted mb-2">
+      {{ completeness.skipped|length }} skipped &middot; {{ completeness.declined|length }} preferred not to say.
+      What you've shared is self-reported; it isn't a medical check or clearance.
+    </p>
+
+    <div class="ob-actions">
+      <a class="btn btn-primary" href="{{ destination }}">Continue</a>
+      <a class="btn btn-secondary" href="{% url 'onboarding_review' %}">Review or change my answers</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

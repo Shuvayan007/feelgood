@@ -1,0 +1,109 @@
+{# The input(s) for one question, described by onboarding.forms.widget(). #}
+{% if widget.kind == 'yesno' %}
+  <fieldset class="ob-fieldset">
+    <legend class="sr-only">{{ field.question }}</legend>
+    <label class="ob-option"><input type="radio" name="value" value="yes"{% if widget.value is True %} checked{% endif %}> Yes</label>
+    <label class="ob-option"><input type="radio" name="value" value="no"{% if widget.value is False %} checked{% endif %}> No</label>
+  </fieldset>
+
+{% elif widget.kind == 'radio' %}
+  <fieldset class="ob-fieldset">
+    <legend class="sr-only">{{ field.question }}</legend>
+    {% for o in widget.options %}
+      <label class="ob-option"><input type="radio" name="value" value="{{ o.value }}"{% if o.checked %} checked{% endif %}> {{ o.label }}</label>
+    {% endfor %}
+  </fieldset>
+
+{% elif widget.kind == 'checkbox' %}
+  <fieldset class="ob-fieldset">
+    <legend class="sr-only">{{ field.question }}</legend>
+    {% for o in widget.options %}
+      <label class="ob-option"><input type="checkbox" name="value" value="{{ o.value }}"{% if o.checked %} checked{% endif %}> {{ o.label }}</label>
+    {% empty %}
+      <p class="text-sm text-muted">There is nothing to choose from yet.</p>
+    {% endfor %}
+    {% if widget.allow_none %}
+      <label class="ob-option ob-option-none"><input type="checkbox" name="none"{% if widget.none_checked %} checked{% endif %}> None of these</label>
+    {% endif %}
+  </fieldset>
+
+{% elif widget.kind == 'ranked' %}
+  <p class="text-sm text-muted">Choose up to {{ widget.slots|length }}, most important first. Leave the rest empty.</p>
+  {% for slot in widget.slots %}
+    <div class="form-group">
+      <label for="ob-rank-{{ slot.index }}">Priority {{ slot.index }}</label>
+      <select id="ob-rank-{{ slot.index }}" name="value" class="form-control">
+        <option value="">&mdash;</option>
+        {% for o in widget.options %}
+          <option value="{{ o.value }}"{% if o.value == slot.selected %} selected{% endif %}>{{ o.label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+  {% endfor %}
+
+{% elif widget.kind == 'text' %}
+  <div class="form-group">
+    <label for="ob-value">Your answer</label>
+    <input type="text" id="ob-value" name="value" class="form-control" value="{{ widget.value }}" placeholder="{{ widget.placeholder }}" autocomplete="off">
+  </div>
+  {% if widget.allow_none %}
+    <label class="ob-option ob-option-none"><input type="checkbox" name="none"{% if widget.none_checked %} checked{% endif %}> None</label>
+  {% endif %}
+
+{% elif widget.kind == 'injuries' %}
+  <p class="text-sm text-muted">Only list what you want to. Choose the area and how it is now.</p>
+  {% for row in widget.rows %}
+    <div class="grid-2 gap-2">
+      <div class="form-group">
+        <label for="ob-area-{{ row.index }}">Area {{ row.index }}</label>
+        <select id="ob-area-{{ row.index }}" name="area_{{ row.index }}" class="form-control">
+          <option value="">&mdash;</option>
+          {% for o in widget.areas %}<option value="{{ o.value }}"{% if o.value == row.area %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="ob-status-{{ row.index }}">Status {{ row.index }}</label>
+        <select id="ob-status-{{ row.index }}" name="status_{{ row.index }}" class="form-control">
+          <option value="">&mdash;</option>
+          {% for o in widget.statuses %}<option value="{{ o.value }}"{% if o.value == row.status %} selected{% endif %}>{{ o.label }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+  {% endfor %}
+  {% if widget.allow_none %}
+    <label class="ob-option ob-option-none"><input type="checkbox" name="none"{% if widget.none_checked %} checked{% endif %}> No injuries to report</label>
+  {% endif %}
+
+{% elif widget.kind == 'week' %}
+  <p class="text-sm text-muted">Minutes you could use on each day (up to {{ widget.max }}). Enter 0 for days you cannot.</p>
+  <div class="ob-week">
+    {% for d in widget.days %}
+      <div class="form-group">
+        <label for="ob-day-{{ d.id }}">{{ d.label }}</label>
+        <input type="number" id="ob-day-{{ d.id }}" name="day_{{ d.id }}" class="form-control" min="0" max="{{ widget.max }}" step="1" inputmode="numeric" value="{{ d.value }}" placeholder="0">
+      </div>
+    {% endfor %}
+  </div>
+
+{% elif widget.kind == 'time' %}
+  <div class="form-group">
+    <label for="ob-value">Time</label>
+    <input type="time" id="ob-value" name="value" class="form-control" value="{{ widget.value }}">
+  </div>
+
+{% elif widget.kind == 'number' %}
+  <div class="form-group">
+    <label for="ob-value">Your answer</label>
+    <div class="ob-number">
+      <input type="number" id="ob-value" name="value" class="form-control" min="0" step="any" inputmode="decimal" value="{{ widget.value }}">
+      {% if widget.units|length > 1 %}
+        <select name="unit" class="form-control" aria-label="Unit">
+          {% for u in widget.units %}<option value="{{ u }}"{% if u == widget.unit %} selected{% endif %}>{{ u }}</option>{% endfor %}
+        </select>
+      {% else %}
+        <span class="text-muted">{{ unit_label }}</span>
+      {% endif %}
+    </div>
+    <p class="text-sm text-muted">Between {{ widget.min|floatformat:"-1" }} and {{ widget.max|floatformat:"-1" }} {{ unit_label }}.</p>
+  </div>
+{% endif %}

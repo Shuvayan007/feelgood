@@ -8,11 +8,13 @@
   {% block extra_css %}{% endblock %}
 </head>
 <body class="{% if not user.is_authenticated %}no-sidebar{% endif %}">
+<a class="skip-link" href="#main-content">Skip to main content</a>
 
 {% if user.is_authenticated %}
   <!-- Mobile header -->
   <div class="mobile-header">
-    <button class="hamburger" id="hamburger" aria-label="Toggle navigation">&#9776;</button>
+    <button class="hamburger" id="hamburger" aria-label="Toggle navigation"
+            aria-controls="sidebar" aria-expanded="false">&#9776;</button>
     <span style="font-weight:700;color:var(--accent);">Feel Good</span>
   </div>
 
@@ -22,33 +24,54 @@
 <div class="layout">
   {% if user.is_authenticated %}
   <!-- Sidebar -->
-  <nav class="sidebar" id="sidebar">
+  <nav class="sidebar" id="sidebar" aria-label="Main">
     <div class="sidebar-logo">
-      <span>&#9672;</span> Feel Good
+      <span aria-hidden="true">&#9672;</span> Feel Good
     </div>
 
     <div class="sidebar-nav">
-      <a href="{% url 'dashboard' %}" class="{% if request.path == '/dashboard/' %}active{% endif %}">
-        <span class="nav-icon">&#8962;</span> Dashboard
+      {% if onboarding_required %}
+      <a href="{% url 'onboarding' %}" class="{% if '/onboarding' in request.path %}active{% endif %}"
+         {% if '/onboarding' in request.path %}aria-current="page"{% endif %}>
+        <span class="nav-icon" aria-hidden="true">&#9672;</span> Getting started
       </a>
-      <a href="{% url 'chat' %}" class="{% if '/chat' in request.path %}active{% endif %}">
-        <span class="nav-icon">&#9993;</span> Chat
+      <a href="{% url 'profile' %}" class="{% if request.path == '/profile/' %}active{% endif %}"
+         {% if request.path == '/profile/' %}aria-current="page"{% endif %}>
+        <span class="nav-icon" aria-hidden="true">&#9786;</span> Profile
       </a>
-      <a href="{% url 'goals_list' %}" class="{% if '/goals' in request.path %}active{% endif %}">
-        <span class="nav-icon">&#9873;</span> Goals
+      <p class="text-xs text-muted" style="padding:0.75rem 1rem;">
+        The rest of Feel Good opens once you've finished getting started.
+      </p>
+      {% else %}
+      <a href="{% url 'dashboard' %}" class="{% if request.path == '/dashboard/' %}active{% endif %}"
+         {% if request.path == '/dashboard/' %}aria-current="page"{% endif %}>
+        <span class="nav-icon" aria-hidden="true">&#8962;</span> Dashboard
       </a>
-      <a href="{% url 'habits' %}" class="{% if request.path == '/habits/' %}active{% endif %}">
-        <span class="nav-icon">&#10003;</span> Habits
+      <a href="{% url 'chat' %}" class="{% if '/chat' in request.path %}active{% endif %}"
+         {% if '/chat' in request.path %}aria-current="page"{% endif %}>
+        <span class="nav-icon" aria-hidden="true">&#9993;</span> Chat
       </a>
-      <a href="{% url 'finance' %}" class="{% if request.path == '/finance/' %}active{% endif %}">
-        <span class="nav-icon">&#8377;</span> Finance
+      <a href="{% url 'goals_list' %}" class="{% if '/goals' in request.path %}active{% endif %}"
+         {% if '/goals' in request.path %}aria-current="page"{% endif %}>
+        <span class="nav-icon" aria-hidden="true">&#9873;</span> Goals
       </a>
-      <a href="{% url 'wellness' %}" class="{% if request.path == '/wellness/' %}active{% endif %}">
-        <span class="nav-icon">&#9829;</span> Wellness
+      <a href="{% url 'habits' %}" class="{% if request.path == '/habits/' %}active{% endif %}"
+         {% if request.path == '/habits/' %}aria-current="page"{% endif %}>
+        <span class="nav-icon" aria-hidden="true">&#10003;</span> Habits
       </a>
-      <a href="{% url 'profile' %}" class="{% if request.path == '/profile/' %}active{% endif %}">
-        <span class="nav-icon">&#9786;</span> Profile
+      <a href="{% url 'finance' %}" class="{% if request.path == '/finance/' %}active{% endif %}"
+         {% if request.path == '/finance/' %}aria-current="page"{% endif %}>
+        <span class="nav-icon" aria-hidden="true">&#8377;</span> Finance
       </a>
+      <a href="{% url 'wellness' %}" class="{% if request.path == '/wellness/' %}active{% endif %}"
+         {% if request.path == '/wellness/' %}aria-current="page"{% endif %}>
+        <span class="nav-icon" aria-hidden="true">&#9829;</span> Wellness
+      </a>
+      <a href="{% url 'profile' %}" class="{% if request.path == '/profile/' %}active{% endif %}"
+         {% if request.path == '/profile/' %}aria-current="page"{% endif %}>
+        <span class="nav-icon" aria-hidden="true">&#9786;</span> Profile
+      </a>
+      {% endif %}
     </div>
 
     <div class="sidebar-footer">
@@ -58,10 +81,10 @@
   {% endif %}
 
   <!-- Main content -->
-  <main class="main-content">
+  <main class="main-content" id="main-content" tabindex="-1">
     {% if messages %}
       {% for message in messages %}
-        <div class="alert alert-{{ message.tags }}">
+        <div class="alert alert-{{ message.tags }}" role="{% if message.level >= 30 %}alert{% else %}status{% endif %}">
           <span>{{ message }}</span>
           <button class="dismiss" aria-label="Dismiss">&times;</button>
         </div>

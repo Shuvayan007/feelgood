@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+{% block title %}Review your answers — Feel Good{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Review your answers</h1>
+  <p class="subtitle">
+    {% if onboarded %}
+      This is what you've told us. You can change or remove any answer.
+    {% else %}
+      Check what you've shared. Nothing is final until you confirm at the bottom.
+    {% endif %}
+  </p>
+</div>
+
+<div class="ob-counts">
+  <span class="badge badge-success">{{ counts.confirmed }} confirmed</span>
+  {% if counts.suggested %}<span class="badge badge-secondary">{{ counts.suggested }} to confirm</span>{% endif %}
+  <span class="badge badge-muted">{{ counts.skipped }} skipped</span>
+  <span class="badge badge-muted">{{ counts.declined }} preferred not to say</span>
+  {% if counts.open and not onboarded %}<span class="badge badge-danger">{{ counts.open }} still open</span>{% endif %}
+</div>
+
+{% if blockers and not onboarded %}
+  <div class="alert alert-warning mb-2" role="status">
+    <span>
+      {% for b in blockers %}{{ b.message }}{% if not forloop.last %} {% endif %}{% endfor %}
+      Rows marked <strong>Answer</strong> below still need attention.
+    </span>
+  </div>
+{% endif %}
+
+{% for section in sections %}
+  <div class="section">
+    <div class="section-title">{{ section.title }}</div>
+    <div class="card ob-review">
+      {% for row in section.rows %}
+        <div class="ob-row{% if row.needs_attention and not onboarded %} ob-row-open{% endif %}">
+          <div class="ob-row-main">
+            <div class="ob-q">
+              {{ row.question }}
+              {% if row.sensitive %}<span class="badge badge-muted">Personal</span>{% endif %}
+            </div>
+            <div class="ob-a">
+              {% if row.draft_text %}
+                <span class="badge badge-secondary">To confirm</span>
+                <strong>{{ row.draft_text }}</strong>
+                {% if row.draft_source %}<span class="text-muted text-sm">({{ row.draft_source }})</span>{% endif %}
+                {% if row.value_text %}<div class="text-sm text-muted">Currently confirmed: {{ row.value_text }}</div>{% endif %}
+              {% elif row.value_text %}
+                <strong>{{ row.value_text }}</strong>
+              {% else %}
+                <span class="ob-status ob-status-{{ row.status }}">{{ row.status_label }}</span>
+                {% if row.previous_text %}<div class="text-sm text-muted">You said earlier: {{ row.previous_text }}</div>{% endif %}
+              {% endif %}
+            </div>
+          </div>
+          <a class="btn btn-secondary btn-sm"
+             href="{% url 'onboarding_answer' row.field_id %}?next={{ request.path|urlencode }}">
+            {% if row.needs_attention and not onboarded %}Answer{% else %}Change{% endif %}
+          </a>
+        </div>
+      {% endfor %}
+    </div>
+  </div>
+{% endfor %}
+
+{% if onboarded %}
+  <p class="mt-2"><a class="btn btn-secondary" href="{% url 'profile' %}">Back to my profile</a></p>
+{% else %}
+  <div class="card ob-confirm mt-2">
+    <h2 class="ob-heading">Ready to finish?</h2>
+    <p class="text-sm text-muted mb-2">
+      Confirming saves the answers above to your profile. Anything you skipped or didn't
+      want to share stays blank. If health and safety details are missing, future
+      suggestions may be more general or more cautious, and you can add them later.
+    </p>
+    <form method="post" action="{% url 'onboarding_confirm' %}" class="ob-actions">
+      {% csrf_token %}
+      <input type="hidden" name="review_digest" value="{{ digest }}">
+      <button type="submit" class="btn btn-primary"{% if not ready %} disabled aria-disabled="true"{% endif %}>Confirm and finish</button>
+      <a class="btn btn-secondary" href="{% if has_conversation %}{% url 'onboarding_chat' %}{% else %}{% url 'onboarding' %}{% endif %}">Back to the conversation</a>
+    </form>
+    {% if not ready %}<p class="text-sm text-muted mt-1">Answer, skip or decline the rows marked above to enable this.</p>{% endif %}
+  </div>
+{% endif %}
+{% endblock %}
