@@ -16,7 +16,7 @@ from memory.models import MemoryEntry
 from mentor.models import Conversation, Message, Proposal
 from onboarding.models import ProfileAnswer
 from onboarding.tests.helpers import make_user, onboard
-from wellness.models import WellnessRecord
+from wellness.models import ActivityEntry, MealEntry, WellnessRecord
 
 
 class OwnerIsolationTestCase(TestCase):
@@ -182,6 +182,37 @@ class MentorAndMemoryRoutesTests(OwnerIsolationTestCase):
 
     def test_the_goal_page_of_someone_else_is_not_found(self):
         self.assertEqual(self.client.get(reverse('goal_detail', args=[self.goal.pk])).status_code, 404)
+
+
+class WeekPagesTests(OwnerIsolationTestCase):
+    def setUp(self):
+        super().setUp()
+        self.activity = ActivityEntry.objects.create(
+            user=self.alice, day=0, activity='walking', title="Alice's walk", minutes=20)
+        self.meal = MealEntry.objects.create(
+            user=self.alice, day=0, slot='lunch', title="Alice's lunch", source='suggested')
+
+    def test_someone_elses_entry_cannot_be_opened_changed_or_removed(self):
+        for name, entry in (('activity_entry', self.activity), ('nutrition_entry', self.meal)):
+            url = reverse(name, args=[entry.pk])
+            for response in (
+                self.client.get(url), self.client.post(url, {'action': 'remove'}),
+                self.client.post(url, {'action': 'save', 'day': 1, 'title': 'taken over', 'activity': 'walking',
+                                       'slot': 'lunch', 'minutes': 5}),
+            ):
+                with self.subTest(route=name):
+                    self.assertEqual(response.status_code, 404)
+        self.activity.refresh_from_db()
+        self.assertEqual(self.activity.title, "Alice's walk")
+
+    def test_pages_show_and_change_only_the_callers_own_week(self):
+        for name in ('wellness', 'activity', 'nutrition'):
+            with self.subTest(route=name):
+                self.assertNotContains(self.client.get(reverse(name)), 'Alice')
+        for name in ('activity_generate', 'nutrition_generate', 'activity_clear', 'nutrition_clear'):
+            self.client.post(reverse(name))
+        self.assertTrue(ActivityEntry.objects.filter(pk=self.activity.pk).exists())
+        self.assertTrue(MealEntry.objects.filter(pk=self.meal.pk).exists())
 
 
 class ReferencesStayInsideOneUsersDataTests(OwnerIsolationTestCase):

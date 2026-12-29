@@ -148,6 +148,8 @@ Users can create habits, record completions, and monitor consistency. Habits can
 
 The mentor can use actual habit data to identify patterns and suggest realistic adjustments.
 
+The Habits page currently shows a "Coming Soon!" placeholder. The models and the API behind it are in place.
+
 ### 5. Wellness and Fitness
 
 The wellness module helps users monitor their physical well-being and develop sustainable routines.
@@ -164,6 +166,8 @@ The wellness module helps users monitor their physical well-being and develop su
 Recommendations should reflect the user's goals, preferences, experience, available equipment, and constraints.
 
 Wellness guidance is intended for general education and habit support, not medical diagnosis or treatment.
+
+Implemented so far: Wellness has two halves, **Activity** and **Nutrition**, each a normal Monday-to-Sunday week. Users add what they already do or eat, have the rest suggested from their questionnaire answers, or both; generating again never changes what they added. Suggestions come from fixed rules and libraries on the server, not from the language model, so health answers stay private and a reported allergy is checked against every ingredient. The rules, and the professional review they need before real use, are in [docs/wellness.md](docs/wellness.md).
 
 ### 6. Personal Finance and Expense Management
 
@@ -182,6 +186,8 @@ Feel Good helps users understand their spending behavior and develop better fina
 For example, the mentor might identify a recurring discretionary expense and suggest a realistic adjustment that supports a user's savings goal.
 
 Financial recommendations should be transparent, grounded in recorded data, and focused on budgeting and financial habits rather than unsupported investment advice.
+
+The Finance page currently shows a "Coming Soon!" placeholder. The models and the API behind it are in place.
 
 ### 7. Unified Progress Dashboard
 
@@ -416,7 +422,7 @@ The `pgvector` extension is planned for semantic retrieval where appropriate.
 | Memory | `MemoryEntry`, `ConversationSummary` | Verified, user-scoped memories with provenance and expiry, and a summary of a conversation's older messages. See [docs/chat-context.md](docs/chat-context.md). |
 | Habits | `Habit`, `HabitLog` | Habit definitions, completions, and consistency. |
 | Finance | `ExpenseCategory`, `FinancialRecord`, `Budget` | Income, expenses, categories, and budget tracking. |
-| Wellness | `WellnessRecord` | Workout, measurement, nutrition, and sleep records. |
+| Wellness | `WellnessRecord`, `ActivityEntry`, `MealEntry` | Dated workout, measurement, nutrition, and sleep records; the normal week of activities and meals. See [docs/wellness.md](docs/wellness.md). |
 
 These are the planned core models. Additional models and relationships may be introduced as implementation requirements become clearer.
 

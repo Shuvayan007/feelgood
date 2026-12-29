@@ -1,8 +1,6 @@
 from datetime import date, timedelta
 
-from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Max
-from django.shortcuts import render
 from rest_framework.generics import ListCreateAPIView, RetrieveUpdateDestroyAPIView
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
@@ -12,7 +10,7 @@ from .models import WellnessRecord
 from .serializers import WellnessRecordSerializer
 
 
-# ── API Views ────────────────────────────────────────────────────
+# ── API Views (the pages are in pages.py) ────────────────────────
 
 
 class WellnessRecordListCreateView(ListCreateAPIView):
@@ -65,11 +63,3 @@ class WellnessSummaryView(APIView):
             'summary': summary,
         })
 
-
-# ── Frontend Views ───────────────────────────────────────────────
-
-
-@login_required
-def wellness_view(request):
-    records = WellnessRecord.objects.filter(user=request.user)[:50]
-    return render(request, 'wellness/overview.html', {'records': records})

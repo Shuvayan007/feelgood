@@ -4,7 +4,8 @@ This document defines what Feel Good records about a user for future personalise
 workout and nutrition applications, where that data lives, who may write it, and how
 other applications read it. It describes **questionnaire v1** and **contract v1**.
 
-It does **not** describe recommendations (none are built here), a consent flow (none is
+It does **not** describe recommendations (the first consumer of this contract, the weekly
+activity and meal suggestions, is in [wellness.md](wellness.md)), a consent flow (none is
 built here), or any LLM prompting. Code: [`onboarding/`](../onboarding/).
 
 > **What this is not.** Nothing in the profile is verified. A status such as
@@ -103,7 +104,8 @@ the eligibility gate and provenance are identical everywhere. Models also valida
   review. Profile edits are refused the same way, so there is no bypass through the
   profile page or API.
 * Answering `false` (under 18) stores only that declaration and **erases every other
-  answer, suggestion and mirrored profile value** (and the legacy `profile_data`). It also
+  answer, suggestion and mirrored profile value** (and the legacy `profile_data`), and the
+  activities and meals that were suggested from those answers. It also
   **deletes the user's onboarding conversation(s)**, because the chat holds those answers
   word for word and the explanation they are shown says nothing else was kept. The reply
   to that turn is returned but not stored. Other conversations are not part of onboarding

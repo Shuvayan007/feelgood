@@ -1,0 +1,19 @@
+{# The fields of an entry form, each with its label and what is wrong with it. #}
+{% if form.errors %}<p class="form-error mb-1" role="alert">Please check what is marked below.</p>{% endif %}
+{% for field in form %}
+  {% if field.name == 'days' %}
+    <fieldset class="ob-fieldset">
+      <legend class="week-legend">{{ field.label }}</legend>
+      <div class="day-picks">
+        {% for box in field %}<label class="day-pick">{{ box.tag }} {{ box.choice_label }}</label>{% endfor %}
+      </div>
+      {% for error in field.errors %}<p class="form-error" id="{{ field.auto_id }}_error">{{ error }}</p>{% endfor %}
+    </fieldset>
+  {% else %}
+    <div class="form-group">
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+      {% for error in field.errors %}<p class="form-error" id="{{ field.auto_id }}_error">{{ error }}</p>{% endfor %}
+    </div>
+  {% endif %}
+{% endfor %}

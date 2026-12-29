@@ -1,0 +1,24 @@
+{# One entry of a day. #}
+<article class="week-entry{% if not row.fits %} is-outdated{% endif %}">
+  <p class="week-entry-head">
+    <span class="badge badge-secondary">{{ row.badge }}</span>
+    {% if row.suggested %}<span class="badge badge-muted">Suggested</span>{% endif %}
+  </p>
+  <h4>{{ row.title }}</h4>
+  {% if row.facts %}<p class="text-sm text-muted">{{ row.facts }}</p>{% endif %}
+  {% if not row.fits %}<p class="week-warning">No longer fits what you've told us. Please don't use it.</p>{% endif %}
+  {% if row.details %}
+    {% if page.key == 'activity' %}
+      <details><summary class="text-sm">Details</summary><p class="week-details">{{ row.details }}</p></details>
+    {% else %}
+      <p class="week-details">{{ row.details }}</p>
+    {% endif %}
+  {% endif %}
+  <div class="week-entry-actions">
+    <a href="{{ row.url }}" aria-label="Edit {{ row.title }} on {{ row.day }}">Edit</a>
+    <form method="post" action="{{ row.url }}">
+      {% csrf_token %}
+      <button type="submit" name="action" value="remove" class="link-button" aria-label="Remove {{ row.title }} from {{ row.day }}">Remove</button>
+    </form>
+  </div>
+</article>

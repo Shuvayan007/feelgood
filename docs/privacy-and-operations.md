@@ -25,6 +25,7 @@ review in section 6.
 | Conversation summary (model-written text) | `memory.ConversationSummary` | may echo what was said | the conversation is deleted, or the source changes |
 | Remembered facts, preferences, constraints (checked against the user's own words) | `memory.MemoryEntry` | health, body, money and similar are refused by the model's own flag and an English keyword screen; the screen can miss things, so the user can see and delete every entry | the conversation they came from is deleted, the user deletes the entry (`DELETE /api/memory/<id>/`), it expires, or the account is deleted |
 | Goals, habits, finance and wellness records | their apps | personal | the user deletes them, or the account is deleted |
+| The normal week: activities and meals the user added, and suggested ones | `wellness.ActivityEntry`, `wellness.MealEntry` | personal; **a suggested week can hint at a health answer** (only seated exercise, or no dairy) | the user removes them; suggestions are replaced when a new week is generated, and erased by an under-18 answer; the account is deleted |
 | Sessions | `django_session` | personal | sign-out, expiry |
 
 Deleting a conversation removes its messages, summary, turns and the memories taken from it, in
@@ -46,7 +47,9 @@ class of a failure. Each call, and what is in it:
 
 **Never sent:** stored answers to the sensitive (health and safety) questions; the onboarding
 transcript as chat history; another user's data; credentials; a message that triggered a safety
-notice (it is not sent for remembering).
+notice (it is not sent for remembering); the week of activity and meals. Suggesting a week reads
+the sensitive answers, but it runs on the server and makes no provider call
+([wellness.md](wellness.md)).
 
 **What the user types is sent while it is being answered or interpreted.** If someone types a
 health detail into the chat, or into an onboarding reply, that text goes to the provider with
@@ -154,15 +157,19 @@ record, with the organisation's privacy and legal advisers:
    (kept nothing); confirm that matches the law and the product's position.
 6. Whether **consent** (or another mechanism) is needed after all, and if so, building it. Its
    deferral is a product decision, not a legal conclusion.
+7. The **exercise and meal suggestions**: have a clinician, a dietitian and a physiotherapist or
+   qualified trainer review the rules and both libraries ([wellness.md](wellness.md) sections 3
+   and 4). They were written by developers from general knowledge.
 
 When that is done, set `PRIVACY_REVIEW_COMPLETED=true`. It changes nothing at runtime; it only
 stops `python manage.py check --deploy` reporting `feelgood.W001`.
 
 ## 7. What the product does not do
 
-It does not diagnose, prescribe, assess symptoms, promise that anything is safe, or generate
-detailed workout or meal plans. A completed questionnaire is **not** a medical clearance: the
-profile contract reports missing allergy, injury, condition and clinician-guidance
-information, and a consumer must limit recommendations accordingly. For a message describing a
-possible medical emergency or thoughts of self-harm, the chat gives a fixed notice pointing to
-professional help ([chat-context.md](chat-context.md) section 7).
+It does not diagnose, prescribe, assess symptoms or promise that anything is safe. It suggests a
+general week of exercise and meals by fixed rules, and suggests nothing where those rules cannot
+check what a person told us ([wellness.md](wellness.md)). A completed questionnaire is **not** a
+medical clearance: the profile contract reports missing allergy, injury, condition and
+clinician-guidance information, and a consumer must limit recommendations accordingly. For a
+message describing a possible medical emergency or thoughts of self-harm, the chat gives a fixed
+notice pointing to professional help ([chat-context.md](chat-context.md) section 7).

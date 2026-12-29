@@ -577,9 +577,12 @@ class ProfileService:
     def _record_underage(self, profile, answers, source) -> ProfileAnswer:
         """Data minimisation: keep the declaration and nothing else the user told us."""
         from mentor.models import Conversation
+        from wellness.services import forget_suggestions
 
         ProfileAnswer.objects.filter(user=self.user).exclude(field_id=ELIGIBILITY_FIELD).delete()
         ProfileAnswerDraft.objects.filter(user=self.user).delete()
+        # Weeks of activity and meals we suggested were made from those answers.
+        forget_suggestions(self.user)
         # The onboarding chat holds those same answers word for word, so it goes too. Other
         # conversations are not part of onboarding and are left alone.
         Conversation.objects.filter(

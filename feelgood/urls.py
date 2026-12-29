@@ -10,7 +10,6 @@ from goals.views import goals_list_view, goal_detail_view
 from habits.views import habits_view
 from finance.views import finance_view
 from onboarding.views import ProfileContractView
-from wellness.views import wellness_view
 
 urlpatterns = [
     path('admin/', admin.site.urls),
@@ -42,5 +41,5 @@ urlpatterns = [
     path('goals/<int:pk>/', goal_detail_view, name='goal_detail'),
     path('habits/', habits_view, name='habits'),
     path('finance/', finance_view, name='finance'),
-    path('wellness/', wellness_view, name='wellness'),
+    path('wellness/', include('wellness.page_urls')),
 ]

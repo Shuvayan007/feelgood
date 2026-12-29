@@ -1,0 +1,99 @@
+{% extends 'base.html' %}
+{% block title %}{{ page.title }} — Feel Good{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>{{ page.title }}</h1>
+  <p class="subtitle">Your normal week, Monday to Sunday. It stays like this until you change it.</p>
+</div>
+{% include 'wellness/_tabs.html' with current=page.key %}
+
+{% if outdated %}
+<div class="alert alert-error" role="alert">
+  <span>{{ outdated }} suggestion{{ outdated|pluralize }} below no longer fit{{ outdated|pluralize:"s," }} what you've told us.
+    Please don't use {{ outdated|pluralize:"it,them" }}: generate your week again or remove {{ outdated|pluralize:"it,them" }}.</span>
+</div>
+{% endif %}
+
+<div class="summary-row">
+  {% for item in summary %}
+  <div class="summary-card">
+    <div class="label">{{ item.label }}</div>
+    <div class="value{% if forloop.first %} accent{% endif %}">{{ item.value }}</div>
+  </div>
+  {% endfor %}
+</div>
+
+<div class="week-actions">
+  <section class="card" aria-labelledby="add-title">
+    <h2 class="card-title" id="add-title">{{ page.add_title }}</h2>
+    <p class="text-sm text-muted">{{ page.add_text }}</p>
+    <details class="week-add"{% if form.errors %} open{% endif %}>
+      <summary class="btn btn-secondary">+ Add to my week</summary>
+      <form method="post" action="{% url page.key %}" class="mt-2" novalidate>
+        {% csrf_token %}
+        {% include 'wellness/_fields.html' %}
+        <button type="submit" class="btn btn-primary">Add</button>
+      </form>
+    </details>
+  </section>
+
+  <section class="card" aria-labelledby="generate-title">
+    <h2 class="card-title" id="generate-title">Generate my week</h2>
+    {% if stops %}
+      {% for stop in stops %}
+        <p class="text-sm">{{ stop.text }}</p>
+        <p class="text-sm mb-1"><a href="{{ stop.url }}"{% if stop.primary %} class="btn btn-primary btn-sm mt-1"{% endif %}>{{ stop.action }}</a></p>
+      {% endfor %}
+      <p class="text-sm text-muted">You can still add your own.</p>
+    {% else %}
+      <p class="text-sm text-muted">{{ page.generate_text }} Anything you added stays as it is.</p>
+      <form method="post" action="{{ generate_url }}" class="mt-1">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-primary">{% if has_suggestions %}Generate again{% else %}Generate my week{% endif %}</button>
+      </form>
+      {% if notes or unknown %}
+        <h3 class="week-subtitle">What we keep to</h3>
+        <ul class="week-notes">
+          {% for note in notes %}<li>{{ note }}</li>{% endfor %}
+        </ul>
+        {% if unknown %}
+          <p class="text-sm">We don't know about:
+            {% for item in unknown %}<a href="{{ item.url }}">{{ item.label }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}.
+            Answer only what you want to.</p>
+        {% endif %}
+      {% endif %}
+      {% if based_on %}
+        <details class="mt-1">
+          <summary class="text-sm">What this is based on</summary>
+          <dl class="week-basis">
+            {% for item in based_on %}<dt>{{ item.label }}</dt><dd>{{ item.value }}</dd>{% endfor %}
+          </dl>
+          <p class="text-sm"><a href="{% url 'onboarding_review' %}">Change your answers</a></p>
+        </details>
+      {% endif %}
+      <p class="text-sm text-muted mt-1">{{ page.caution }}</p>
+    {% endif %}
+    {% if has_suggestions %}
+      <form method="post" action="{{ clear_url }}" class="mt-1">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-secondary btn-sm">Remove all suggestions</button>
+      </form>
+    {% endif %}
+  </section>
+</div>
+
+<h2 class="section-title">Your week</h2>
+<div class="week">
+  {% for day in days %}
+  <section class="card week-day{% if day.today %} is-today{% endif %}" aria-labelledby="day-{{ forloop.counter }}">
+    <h3 id="day-{{ forloop.counter }}">{{ day.name }}{% if day.today %} <span class="badge badge-accent">Today</span>{% endif %}</h3>
+    {% for row in day.rows %}
+      {% include 'wellness/_row.html' %}
+    {% empty %}
+      <p class="text-sm text-muted">Nothing planned</p>
+    {% endfor %}
+  </section>
+  {% endfor %}
+</div>
+{% endblock %}

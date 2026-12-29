@@ -12,6 +12,7 @@ step in this list.
 | Profile and onboarding | `core` 0002 (legacy completion flag kept for review), `onboarding` 0001-0002 (answers, suggestions, sessions; legacy values backfilled **as suggestions only**) | `ONBOARDING_GATE_ENABLED` (default on) |
 | Conversations | `mentor` 0002-0006 (creation keys; surplus *live* onboarding conversations are **closed, never deleted**; one-live-onboarding-chat and one-key constraints; `chat_turns`; suggestions are deleted with their conversation, a Python-side rule with no database change) | none |
 | Memory and summaries | `memory` 0002 (provenance, verification, supersession, summary coverage; older duplicate summaries of one conversation are dropped, they are derived data) | `MENTOR_MEMORY_ENABLED`, `MENTOR_SUMMARY_ENABLED` (default on) |
+| Activity and Nutrition | `wellness` 0002 (two new tables; nothing existing changes) | none. Before real people use it, the rules and libraries need professional review ([wellness.md](wellness.md)) |
 | Protection | none | `REQUEST_MAX_BYTES`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `SECURE_SSL_REDIRECT`, `SECURE_HSTS_SECONDS`, `TRUST_PROXY_SSL_HEADER`, `PRIVACY_REVIEW_COMPLETED` |
 
 Existing users keep their profile, goals, chats and memories. Everyone, including accounts that
@@ -93,6 +94,7 @@ expects exist, and the old completion flag was renamed. So roll the code back **
 migrations, newest first:
 
 ```
+python manage.py migrate wellness 0001
 python manage.py migrate memory 0001
 python manage.py migrate mentor 0001
 python manage.py migrate onboarding zero
@@ -104,7 +106,8 @@ Rehearsed on an empty database: every step reverses and re-applies cleanly. What
 
 * Everything created by the new features is dropped with its table or column: questionnaire
   answers, suggestions, sessions, turn records, memory provenance and verification, summary
-  coverage. (Messages, conversations, goals and the profile columns stay.)
+  coverage, and everyone's week of activities and meals. (Messages, conversations, goals and
+  the profile columns stay.)
 * Onboarding conversations that `mentor` 0003 closed stay closed; the duplicate summaries
   `memory` 0002 dropped are not restored (they were derived data).
 * Users who had completed the questionnaire are no longer recorded as having done so.

@@ -15,6 +15,8 @@ DATA_READ = re.compile(r"getAttribute\('(data-[a-z0-9-]+)'\)|\[(data-[a-z0-9-]+)
 DATA_SET = re.compile(r"setAttribute\('(data-[a-z0-9-]+)'")
 # Looked up behind an ``if (element)`` guard: the page is not required to have it.
 OPTIONAL_IDS = {'theme-toggle'}
+# The Habits page says "Coming Soon!" for now. Its script stays for when the page is back.
+PAUSED_ATTRIBUTES = {'data-habit-log'}
 
 
 def script(name):
@@ -50,7 +52,7 @@ class FrontendContractTests(SimpleTestCase):
         for name in SCRIPTS:
             source = script(name)
             read = {a or b for a, b in DATA_READ.findall(source)}
-            for attribute in sorted(read - set(DATA_SET.findall(source))):
+            for attribute in sorted(read - set(DATA_SET.findall(source)) - PAUSED_ATTRIBUTES):
                 with self.subTest(script=name, attribute=attribute):
                     self.assertIn(attribute, self.html)
 

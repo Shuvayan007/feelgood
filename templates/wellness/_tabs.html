@@ -1,0 +1,5 @@
+{# The two halves of Wellness. ``current`` is the key of the page being shown. #}
+<nav class="tabs" aria-label="Wellness">
+  <a href="{% url 'nutrition' %}"{% if current == 'nutrition' %} aria-current="page"{% endif %}>Nutrition</a>
+  <a href="{% url 'activity' %}"{% if current == 'activity' %} aria-current="page"{% endif %}>Activity</a>
+</nav>

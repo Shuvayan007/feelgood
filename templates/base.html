@@ -67,6 +67,10 @@
          {% if request.path == '/wellness/' %}aria-current="page"{% endif %}>
         <span class="nav-icon" aria-hidden="true">&#9829;</span> Wellness
       </a>
+      <a href="{% url 'nutrition' %}" class="nav-sub{% if '/wellness/nutrition' in request.path %} active{% endif %}"
+         {% if '/wellness/nutrition' in request.path %}aria-current="page"{% endif %}>Nutrition</a>
+      <a href="{% url 'activity' %}" class="nav-sub{% if '/wellness/activity' in request.path %} active{% endif %}"
+         {% if '/wellness/activity' in request.path %}aria-current="page"{% endif %}>Activity</a>
       <a href="{% url 'profile' %}" class="{% if request.path == '/profile/' %}active{% endif %}"
          {% if request.path == '/profile/' %}aria-current="page"{% endif %}>
         <span class="nav-icon" aria-hidden="true">&#9786;</span> Profile

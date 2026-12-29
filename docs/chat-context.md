@@ -7,9 +7,9 @@ the safety behaviour of the chat. Code: [`mentor/context.py`](../mentor/context.
 [`mentor/turns.py`](../mentor/turns.py), [`mentor/safety.py`](../mentor/safety.py),
 [`memory/`](../memory/), [`mentor/limits.py`](../mentor/limits.py).
 
-It does **not** describe recommendations (none are built here), a consent flow (none is built
-here) or a memory-management screen (none is built here: the existing memory API is the only
-control).
+It does **not** describe the weekly activity and meal suggestions (the mentor has no part in
+them: [wellness.md](wellness.md)), a consent flow (none is built here) or a memory-management
+screen (none is built here: the existing memory API is the only control).
 
 > **What this is not.** A remembered item means *the user said so in a chat*, and "checked"
 > means the server found the user's own words supporting it. It is not verified fact, not
@@ -276,9 +276,9 @@ after a failure; nothing relies on colour alone; animation respects `prefers-red
 ## 7. Safety
 
 * **The model is told** not to diagnose, prescribe or promise safety, not to write detailed
-  workout or meal plans in this version (it says plainly that personalised plans are not
-  available yet), and to send anything medical to a qualified professional, with urgent care
-  for anything severe or sudden (`SAFETY_NOTE` in `mentor/orchestrator.py`). Its health and
+  workout or meal plans (it points to the Activity and Nutrition pages, which suggest a week by
+  fixed rules: [wellness.md](wellness.md)), and to send anything medical to a qualified
+  professional, with urgent care for anything severe or sudden (`SAFETY_NOTE` in `mentor/orchestrator.py`). Its health and
   safety details are never shared with it (section 1).
 * **A fixed notice does not depend on the model.** [`mentor/safety.py`](../mentor/safety.py)
   recognises a narrow set of phrases that describe a possible medical emergency (chest pain,

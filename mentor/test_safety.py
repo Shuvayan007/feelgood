@@ -82,7 +82,7 @@ class TheMentorsInstructionsTests(SimpleTestCase):
         lowered = SAFETY_NOTE.lower()
         for phrase in ('not a medical professional', 'do not diagnose, prescribe, or promise',
                        'detailed workout or meal plans', 'qualified professional',
-                       'urgent care', 'personalised plans are not available yet'):
+                       'urgent care', 'activity and nutrition pages under wellness'):
             self.assertIn(phrase, lowered)
 
 

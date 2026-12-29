@@ -138,6 +138,8 @@ body {
   background: var(--accent-soft);
   color: var(--accent);
 }
+/* A part of the page above it. Lines up with the text after the icon. */
+.sidebar-nav a.nav-sub { padding: 0.35rem 0.75rem 0.35rem 2.625rem; font-size: 0.8125rem; }
 .sidebar-nav .nav-icon {
   width: 1.25rem;
   text-align: center;
@@ -917,6 +919,12 @@ td {
   color: var(--text);
   margin-bottom: 0.35rem;
 }
+.coming-soon h2 {
+  font-size: 1.5rem;
+  font-weight: 700;
+  color: var(--accent);
+  margin-bottom: 0.35rem;
+}
 .empty-state p {
   font-size: 0.875rem;
   margin-bottom: 1rem;
@@ -998,6 +1006,70 @@ td {
 .record-amount { font-weight: 600; }
 .record-amount.income { color: var(--success); }
 .record-amount.expense { color: var(--danger); }
+
+/* ── Wellness: a week of meals or activity ─────────────────── */
+
+.tabs { display: flex; gap: 0.25rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border); }
+.tabs a {
+  padding: 0.5rem 0.875rem;
+  margin-bottom: -1px;
+  border-bottom: 2px solid transparent;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-decoration: none;
+}
+.tabs a:hover { color: var(--text); }
+.tabs a[aria-current] { color: var(--accent); border-bottom-color: var(--accent); }
+
+.week-actions, .week {
+  display: grid;
+  gap: 0.75rem;
+  align-items: start;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+}
+.week-actions { margin-bottom: 1.5rem; }
+.week-actions > .card, .week > .card { margin-top: 0; }
+.week-add { margin-top: 0.75rem; }
+.week-add > summary { list-style: none; }
+.week-add > summary::-webkit-details-marker { display: none; }
+.week-subtitle { margin: 1rem 0 0.25rem; font-size: 0.8125rem; font-weight: 600; }
+.week-notes { margin: 0 0 0.5rem; padding-left: 1.1rem; display: grid; gap: 0.25rem; font-size: 0.8125rem; }
+.week-actions summary { cursor: pointer; }
+.week-basis { display: grid; grid-template-columns: auto 1fr; gap: 0.25rem 0.75rem; margin: 0.5rem 0; font-size: 0.8125rem; }
+.week-basis dt { color: var(--text-muted); }
+.week-basis dd { margin: 0; overflow-wrap: anywhere; }
+
+.week-day.is-today { border-color: var(--accent); }
+.week-day h3 { display: flex; align-items: center; gap: 0.5rem; margin-bottom: 0.5rem; font-size: 0.9375rem; }
+.week-entry { padding: 0.625rem 0; border-top: 1px solid var(--border); }
+.week-entry:last-child { padding-bottom: 0; }
+.week-entry h4 { font-size: 0.9375rem; font-weight: 600; overflow-wrap: anywhere; }
+.week-entry-head { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-bottom: 0.25rem; }
+.week-entry summary { cursor: pointer; color: var(--accent); }
+.week-entry.is-outdated h4 { text-decoration: line-through; }
+.week-warning { font-size: 0.8125rem; font-weight: 600; color: var(--danger); }
+.week-details { font-size: 0.8125rem; color: var(--text-muted); white-space: pre-line; overflow-wrap: anywhere; }
+.week-entry-actions { display: flex; gap: 1rem; margin-top: 0.375rem; font-size: 0.8125rem; }
+.week-today { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.5rem; font-size: 0.875rem; }
+.week-today .week-warning { display: block; }
+.link-button { padding: 0; border: 0; background: none; color: var(--danger); font: inherit; cursor: pointer; }
+.link-button:hover { text-decoration: underline; }
+
+.week-legend { padding: 0; margin-bottom: 0.35rem; font-size: 0.8125rem; font-weight: 600; }
+.day-picks { display: flex; flex-wrap: wrap; gap: 0.375rem; margin-bottom: 0.5rem; }
+.day-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.3rem 0.625rem;
+  border: 1px solid var(--border-strong);
+  border-radius: 99px;
+  background: var(--bg);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+.day-pick:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
 
 /* ── Onboarding ────────────────────────────────────────────── */
 
