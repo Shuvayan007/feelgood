@@ -26,12 +26,33 @@
     {% else %}
       <p class="text-sm text-muted">Nothing here yet. Add what your week already looks like, or generate one from what you've told us.</p>
     {% endif %}
+    {% if half.key == 'activity' %}
+      <h3 class="week-subtitle">Exercise weights</h3>
+      {% if half.lifts %}
+        <ul class="week-today">
+          {% for lift in half.lifts %}<li>{{ lift.name }}: <strong>{{ lift.text }}</strong> <span class="text-sm text-muted">{{ lift.date|date:"j M" }}</span></li>{% endfor %}
+        </ul>
+      {% else %}
+        <p class="text-sm text-muted">Log what you lift for each exercise, from its session, to see your strength grow.</p>
+      {% endif %}
+    {% endif %}
     <p class="mt-2">
       <a href="{{ half.url }}" class="btn btn-primary btn-sm">{% if half.count %}Open {{ half.title }}{% else %}Set up {{ half.title }}{% endif %}</a>
       {% if half.count %}<span class="text-sm text-muted">{{ half.count }} {{ half.unit }} in the week</span>{% endif %}
     </p>
   </section>
   {% endfor %}
+  <section class="card" aria-labelledby="body-title">
+    <h2 class="card-title" id="body-title">Body measurements</h2>
+    {% if body %}
+      <ul class="week-today">
+        {% for measure in body %}<li>{{ measure.label }}: <strong>{{ measure.value }}</strong> <span class="text-sm text-muted">{{ measure.date|date:"j M Y" }}</span></li>{% endfor %}
+      </ul>
+    {% else %}
+      <p class="text-sm text-muted">Log your body weight and waist now and then to follow your progress.</p>
+    {% endif %}
+    <p class="mt-2"><a href="{% url 'body' %}" class="btn btn-primary btn-sm">Open Body measurements</a></p>
+  </section>
 </div>
 
 {% if records %}

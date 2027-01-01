@@ -26,6 +26,9 @@ review in section 6.
 | Remembered facts, preferences, constraints (checked against the user's own words) | `memory.MemoryEntry` | health, body, money and similar are refused by the model's own flag and an English keyword screen; the screen can miss things, so the user can see and delete every entry | the conversation they came from is deleted, the user deletes the entry (`DELETE /api/memory/<id>/`), it expires, or the account is deleted |
 | Goals, habits, finance and wellness records | their apps | personal | the user deletes them, or the account is deleted |
 | The normal week: activities and meals the user added, and suggested ones | `wellness.ActivityEntry`, `wellness.MealEntry` | personal; **a suggested week can hint at a health answer** (only seated exercise, or no dairy) | the user removes them; suggestions are replaced when a new week is generated, and erased by an under-18 answer; the account is deleted |
+| Body measurements: weight and waist by date, with a short note | `wellness.BodyMeasurement` | **health data.** The admin shows who and when, never the numbers or the note. The newest weight is also a questionnaire answer | the user removes them; an under-18 answer; the account is deleted |
+| Exercise weights: weight and repetitions by exercise and date | `wellness.LiftEntry` | personal, about the body; hidden in the admin in the same way | as above |
+| Each time the heavy model was asked for a week: when, how it went, tokens | `wellness.PlannerRun` | no (not what was asked or answered) | the account is deleted |
 | Sessions | `django_session` | personal | sign-out, expiry |
 
 Deleting a conversation removes its messages, summary, turns and the memories taken from it, in
@@ -35,7 +38,8 @@ one transaction, and keeps the confirmed profile ([chat-context.md](chat-context
 ## 2. What is sent to the language model provider
 
 Everything the provider sees goes through [`core/llm.py`](../core/llm.py), which logs only the
-class of a failure. Each call, and what is in it:
+class of a failure. There are two models: a light one for conversation and a heavy one for planning
+weeks, which can be in a different Azure resource. Each call, and what is in it:
 
 | Call | In it |
 |---|---|
@@ -44,12 +48,19 @@ class of a failure. Each call, and what is in it:
 | Summarising (`memory/summaries.py`) | Up to 6000 tokens of the older messages of one conversation, and the previous summary. |
 | Reading an onboarding reply (`onboarding/chat.py`) | The question being asked and the user's reply (up to 1000 characters), with a tool schema per question in scope. Never the eligibility question. |
 | Acknowledging an onboarding answer | A few words about what was saved: **non-sensitive values only**; sensitive ones are replaced by "shared; just say it is noted". |
+| Planning a week of activity (heavy model, `wellness/suggest/ai_activity.py`) | Goals, experience, free time, preferences; **the exercises that are open to the person** and limits such as "gentle only"; their own week as kinds and minutes; **the weights and repetitions they logged** for exercises of our library. |
+| Planning a week of meals (heavy model, `wellness/suggest/ai_meals.py`) | Goals, way of eating, budget, cooking time; foods they like and dislike as typed, screened for health detail; **the foods that are open to the person**; a daily calorie and macro target; the dishes suggested last time. |
 
 **Never sent:** stored answers to the sensitive (health and safety) questions; the onboarding
 transcript as chat history; another user's data; credentials; a message that triggered a safety
-notice (it is not sent for remembering); the week of activity and meals. Suggesting a week reads
-the sensitive answers, but it runs on the server and makes no provider call
-([wellness.md](wellness.md)).
+notice (it is not sent for remembering); body measurements; what someone wrote in their week of
+activity and meals.
+
+**What planning a week gives away.** The server reads the sensitive answers and sends what they
+*leave*: a list of foods without dairy, a limit of gentle effort, a calorie target that follows from
+the body weight. It does not send the answer or the reason, but a reader could guess at one. Count
+it as personal data about health when you settle section 6, together with the logged weights
+([wellness.md](wellness.md) section 2 has the full list).
 
 **What the user types is sent while it is being answered or interpreted.** If someone types a
 health detail into the chat, or into an onboarding reply, that text goes to the provider with
@@ -91,7 +102,8 @@ memory, a summary, a prompt or a reply, and no e-mail address. The events:
 
 | Event | Meaning |
 |---|---|
-| `llm.failed error=<class>` | A provider call failed. |
+| `llm.failed error=<class>` | A provider call failed. With `model=heavy`, one to the heavy model; then `Incomplete`, `Refused` and `NotJSON` are answers that could not be used. |
+| `wellness.week.planned part=<part> suggested=<n> replaced=<n>` | A week from the heavy model: how many suggestions it came to, and how many of the model's did not pass and were replaced. |
 | `chat.turn.failed code=<code> attempt=<n>`, `chat.turn.interrupted count=<n>`, `chat.turn.retried attempt=<n>`, `chat.turn.error error=<class>` | Delivery states. |
 | `chat.conversation.delete_failed error=<class>` | A conversation delete failed (nothing was removed). |
 | `mentor.safety_notice kind=<kind>` | A fixed safety notice was sent. |
@@ -121,7 +133,9 @@ do them.
 - [ ] How long prompts and responses are kept by the provider, and for what (for example abuse
       monitoring), and whether that can be reduced or switched off for this use.
 - [ ] Whether data is used to train or improve models, and how to opt out.
-- [ ] Where it is processed (region) and which sub-processors are involved.
+- [ ] Where it is processed (region) and which sub-processors are involved. In Azure the type of
+      the deployment decides: *Global* types, where new models appear first, may process prompts
+      in any region; *Data Zone* and *Standard* ones keep them in a zone or a geography.
 - [ ] Who at the provider and in your organisation can read prompts, and how that is logged.
 - [ ] The endpoint is HTTPS (`check --deploy` warns otherwise) and the API key is held in a
       secret store, rotated, and scoped to this deployment.
@@ -159,7 +173,8 @@ record, with the organisation's privacy and legal advisers:
    deferral is a product decision, not a legal conclusion.
 7. The **exercise and meal suggestions**: have a clinician, a dietitian and a physiotherapist or
    qualified trainer review the rules and both libraries ([wellness.md](wellness.md) sections 3
-   and 4). They were written by developers from general knowledge.
+   and 4), and a number of weeks from the heavy model. The rules and libraries were written by
+   developers from general knowledge.
 
 When that is done, set `PRIVACY_REVIEW_COMPLETED=true`. It changes nothing at runtime; it only
 stops `python manage.py check --deploy` reporting `feelgood.W001`.
@@ -167,9 +182,9 @@ stops `python manage.py check --deploy` reporting `feelgood.W001`.
 ## 7. What the product does not do
 
 It does not diagnose, prescribe, assess symptoms or promise that anything is safe. It suggests a
-general week of exercise and meals by fixed rules, and suggests nothing where those rules cannot
-check what a person told us ([wellness.md](wellness.md)). A completed questionnaire is **not** a
-medical clearance: the profile contract reports missing allergy, injury, condition and
-clinician-guidance information, and a consumer must limit recommendations accordingly. For a
-message describing a possible medical emergency or thoughts of self-harm, the chat gives a fixed
+general week of exercise and meals within fixed rules, whichever planner makes it, and suggests
+nothing where those rules cannot check what a person told us ([wellness.md](wellness.md)). A
+completed questionnaire is **not** a medical clearance: the profile contract reports missing
+allergy, injury, condition and clinician-guidance information, and a consumer must limit
+recommendations accordingly. For a message describing a possible medical emergency or thoughts of self-harm, the chat gives a fixed
 notice pointing to professional help ([chat-context.md](chat-context.md) section 7).

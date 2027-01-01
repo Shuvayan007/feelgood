@@ -12,7 +12,8 @@ step in this list.
 | Profile and onboarding | `core` 0002 (legacy completion flag kept for review), `onboarding` 0001-0002 (answers, suggestions, sessions; legacy values backfilled **as suggestions only**) | `ONBOARDING_GATE_ENABLED` (default on) |
 | Conversations | `mentor` 0002-0006 (creation keys; surplus *live* onboarding conversations are **closed, never deleted**; one-live-onboarding-chat and one-key constraints; `chat_turns`; suggestions are deleted with their conversation, a Python-side rule with no database change) | none |
 | Memory and summaries | `memory` 0002 (provenance, verification, supersession, summary coverage; older duplicate summaries of one conversation are dropped, they are derived data) | `MENTOR_MEMORY_ENABLED`, `MENTOR_SUMMARY_ENABLED` (default on) |
-| Activity and Nutrition | `wellness` 0002 (two new tables; nothing existing changes) | none. Before real people use it, the rules and libraries need professional review ([wellness.md](wellness.md)) |
+| Activity, Nutrition and the two logs | `wellness` 0002-0004 (new tables and columns; sessions generated before 0003 get their exercises as a list instead of text) | none, but a new dependency: install `requirements.txt` first (`reportlab`, for the PDFs). Before real people use it, the rules and libraries need professional review ([wellness.md](wellness.md)) |
+| The heavy model for planning weeks | `wellness` 0005 (one new table) | `AZURE_OPENAI_HEAVY_DEPLOYMENT` (**default on**, `gpt-6.2-astra`; empty switches it off), `AZURE_OPENAI_HEAVY_ENDPOINT`, `AZURE_OPENAI_HEAVY_API_KEY`, `AZURE_OPENAI_HEAVY_REASONING_EFFORT`, `AZURE_OPENAI_HEAVY_TIMEOUT_SECONDS`, `WELLNESS_AI_WEEKS_PER_DAY` |
 | Protection | none | `REQUEST_MAX_BYTES`, `SESSION_COOKIE_SECURE`, `CSRF_COOKIE_SECURE`, `SECURE_SSL_REDIRECT`, `SECURE_HSTS_SECONDS`, `TRUST_PROXY_SSL_HEADER`, `PRIVACY_REVIEW_COMPLETED` |
 
 Existing users keep their profile, goals, chats and memories. Everyone, including accounts that
@@ -33,6 +34,17 @@ Each stage can be stopped, and the next one waits for the checks.
 3. `python manage.py check --deploy` and read every line. `feelgood.W001` (privacy review) and
    `W002` (gate switched off) are expected until stages 3 and 5.
 4. Decide who watches the metrics in section 3 and who can flip the switches.
+5. For the heavy model:
+   * Create the deployment in Azure, if your region offers the model, and put its name in
+     `AZURE_OPENAI_HEAVY_DEPLOYMENT`. Azure may not let you name it after the model. Where it has
+     *instant access* (a preview, in West US 3 only), the model's own name works without a
+     deployment, so there the default costs money from the first week.
+   * Let the web server wait for it. A week can take as long as
+     `AZURE_OPENAI_HEAVY_TIMEOUT_SECONDS`, and gunicorn stops a request after 30 seconds unless told
+     otherwise: `gunicorn feelgood.wsgi --worker-class gthread --threads 8 --timeout 240`. A proxy
+     in front needs the same patience (nginx: `proxy_read_timeout`). Azure App Service itself gives
+     up after about 230 seconds.
+   * Set a budget alert on the resource.
 
 **Stage 1: ship the code with the new behaviour switched off**
 Deploy with `ONBOARDING_GATE_ENABLED=false`, `MENTOR_MEMORY_ENABLED=false` and
@@ -76,6 +88,9 @@ Run it on a schedule and alert on:
 | `chat.conversation.delete_failed` in the logs | A delete failed and **nothing was removed**; investigate before users retry. |
 | `onboarding_completed` flat after the gate is on | People are stuck: look at the questionnaire, not at users' answers. |
 | `llm.failed` spikes | Same as the first row, from every call site. |
+| `planner.failed_by_code` rising | `NotFoundError`: no deployment of that name. `AuthenticationError`: the key. `RateLimitError`: quota. `APITimeoutError` or `Incomplete`: it thinks too long; try a lower reasoning effort. `Interrupted`: the web server stopped the request (stage 0, step 5). People get the built-in planner's week meanwhile. |
+| `planner.tokens` rising faster than `planner.asked` | What the weeks cost. Lower the effort or `WELLNESS_AI_WEEKS_PER_DAY`. |
+| `replaced` in `wellness.week.planned` high compared with `suggested` | The model keeps breaking the rules: look at the prompt, or the model that is deployed. |
 
 Never log questionnaire answers or message text for analytics; the report and the logs are built
 so that they cannot ([privacy-and-operations.md](privacy-and-operations.md) section 4).
@@ -87,7 +102,8 @@ already ignored and hidden before it runs.
 
 **Soft rollback (no deploy, usually enough).** Set the switches back: `ONBOARDING_GATE_ENABLED=false`
 lets everyone back into the app; `MENTOR_MEMORY_ENABLED=false` and `MENTOR_SUMMARY_ENABLED=false`
-stop remembering and summarising. All data stays; nothing new is lost.
+stop remembering and summarising. `AZURE_OPENAI_HEAVY_DEPLOYMENT=` (empty) goes back to the built-in
+planner; weeks that were made stay. All data stays; nothing new is lost.
 
 **Code rollback.** The previous release can run on the migrated database only if the columns it
 expects exist, and the old completion flag was renamed. So roll the code back **and** reverse the
@@ -106,8 +122,9 @@ Rehearsed on an empty database: every step reverses and re-applies cleanly. What
 
 * Everything created by the new features is dropped with its table or column: questionnaire
   answers, suggestions, sessions, turn records, memory provenance and verification, summary
-  coverage, and everyone's week of activities and meals. (Messages, conversations, goals and
-  the profile columns stay.)
+  coverage, and everyone's week of activities and meals, body measurements and exercise
+  weights. (Messages, conversations, goals and the profile columns stay.) Going back only to
+  `wellness` 0003 drops the exercise weights and the days with a waist but no body weight.
 * Onboarding conversations that `mentor` 0003 closed stay closed; the duplicate summaries
   `memory` 0002 dropped are not restored (they were derived data).
 * Users who had completed the questionnaire are no longer recorded as having done so.

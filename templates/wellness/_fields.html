@@ -9,10 +9,26 @@
       </div>
       {% for error in field.errors %}<p class="form-error" id="{{ field.auto_id }}_error">{{ error }}</p>{% endfor %}
     </fieldset>
+  {% elif field.name in form.grouped_names %}
+    {% if field.name == form.grouped_names.0 %}
+      <fieldset class="ob-fieldset">
+        <legend class="week-legend">Nutrition for one serving (optional)</legend>
+        <div class="number-grid">
+          {% for number in form.grouped %}
+            <div class="form-group">
+              <label for="{{ number.id_for_label }}">{{ number.label }}</label>
+              {{ number }}
+              {% for error in number.errors %}<p class="form-error" id="{{ number.auto_id }}_error">{{ error }}</p>{% endfor %}
+            </div>
+          {% endfor %}
+        </div>
+      </fieldset>
+    {% endif %}
   {% else %}
     <div class="form-group">
       <label for="{{ field.id_for_label }}">{{ field.label }}</label>
       {{ field }}
+      {% if field.help_text %}<p class="text-xs text-muted" id="{{ field.auto_id }}_helptext">{{ field.help_text }}</p>{% endif %}
       {% for error in field.errors %}<p class="form-error" id="{{ field.auto_id }}_error">{{ error }}</p>{% endfor %}
     </div>
   {% endif %}

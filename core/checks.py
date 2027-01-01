@@ -34,12 +34,13 @@ def release_prerequisites(app_configs, **kwargs):
             ),
             id='feelgood.W002',
         ))
-    endpoint = settings.AZURE_OPENAI_ENDPOINT
-    if endpoint and not endpoint.lower().startswith('https://'):
-        problems.append(Warning(
-            'The language model endpoint is not an HTTPS address, so what users write would '
-            'travel to the provider unencrypted.',
-            hint="Use the provider's https:// endpoint in AZURE_OPENAI_ENDPOINT.",
-            id='feelgood.W003',
-        ))
+    for name in ('AZURE_OPENAI_ENDPOINT', 'AZURE_OPENAI_HEAVY_ENDPOINT'):
+        endpoint = getattr(settings, name)
+        if endpoint and not endpoint.lower().startswith('https://'):
+            problems.append(Warning(
+                'A language model endpoint is not an HTTPS address, so what is sent to the '
+                'provider about users would travel unencrypted.',
+                hint=f"Use the provider's https:// endpoint in {name}.",
+                id='feelgood.W003',
+            ))
     return problems

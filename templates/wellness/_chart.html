@@ -1,0 +1,10 @@
+{# A line over time, from ``log_pages._chart``. #}
+<svg class="trend-chart" viewBox="0 0 600 200" role="img" aria-label="{{ chart.label }}">
+  <polyline points="{{ chart.line }}"></polyline>
+  {% for x, y in chart.points %}<circle cx="{{ x }}" cy="{{ y }}" r="4"></circle>{% endfor %}
+</svg>
+<p class="chart-scale text-xs text-muted">
+  <span>{{ chart.start|date:"j M Y" }}</span>
+  <span>{% if chart.low == chart.high %}Steady at {{ chart.low }}{% else %}Between {{ chart.low }} and {{ chart.high }}{% endif %}</span>
+  <span>{{ chart.end|date:"j M Y" }}</span>
+</p>

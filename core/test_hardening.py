@@ -197,6 +197,8 @@ class ReleaseCheckTests(TestCase):
         self.assertIn('feelgood.W003', self.ids(AZURE_OPENAI_ENDPOINT='http://models.example/v1'))
         self.assertNotIn('feelgood.W003', self.ids(AZURE_OPENAI_ENDPOINT='https://models.example/v1'))
         self.assertNotIn('feelgood.W003', self.ids(AZURE_OPENAI_ENDPOINT=''))
+        self.assertIn('feelgood.W003', self.ids(
+            AZURE_OPENAI_ENDPOINT='https://models.example/v1', AZURE_OPENAI_HEAVY_ENDPOINT='http://heavy.example/v1'))
 
     def test_the_warnings_say_what_to_do_and_never_block(self):
         with override_settings(PRIVACY_REVIEW_COMPLETED=False, ONBOARDING_GATE_ENABLED=False):
@@ -266,6 +268,78 @@ class ProviderLoggingTests(TestCase):
                     llm.complete([{'role': 'user', 'content': 'peanut allergy'}])
         self.assertEqual(logs.output, ['WARNING:core.llm:llm.failed error=RuntimeError'])
         self.assertNotIn('peanut', str(logs.output))
+
+
+@override_settings(
+    AZURE_OPENAI_ENDPOINT='https://light.example/v1', AZURE_OPENAI_API_KEY='light-key',
+    AZURE_OPENAI_HEAVY_DEPLOYMENT='our-heavy-one', AZURE_OPENAI_HEAVY_ENDPOINT='', AZURE_OPENAI_HEAVY_API_KEY='',
+    AZURE_OPENAI_HEAVY_REASONING_EFFORT='', AZURE_OPENAI_HEAVY_TIMEOUT_SECONDS=99,
+)
+class HeavyModelTests(TestCase):
+    """The second model is asked in its own way: what the light one is sent would be refused."""
+
+    def ask(self, content='{"week": []}', finish_reason='stop', refusal=None):
+        from core import llm
+        message = mock.Mock(content=content, refusal=refusal)
+        with mock.patch('openai.OpenAI') as client:
+            self.client_made, create = client, client.return_value.chat.completions.create
+            create.return_value = mock.Mock(
+                choices=[mock.Mock(message=message, finish_reason=finish_reason)], usage=mock.Mock(total_tokens=1234))
+            written = llm.write_json([{'role': 'user', 'content': 'peanut allergy'}], name='week', schema={'type': 'object'})
+            self.sent = create.call_args.kwargs
+        return written
+
+    def test_it_is_asked_the_way_a_reasoning_model_has_to_be(self):
+        written = self.ask()
+        self.assertEqual((written.data, written.tokens), ({'week': []}, 1234))
+        self.assertEqual(self.sent, {
+            'model': 'our-heavy-one', 'messages': [{'role': 'user', 'content': 'peanut allergy'}], 'max_completion_tokens': 25_000,
+            'response_format': {'type': 'json_schema', 'json_schema': {'name': 'week', 'strict': True, 'schema': {'type': 'object'}}},
+        }, 'no temperature, no max_tokens and no tools: it refuses those')
+        made_with = self.client_made.call_args.kwargs
+        self.assertEqual((made_with['timeout'], made_with['max_retries']), (99, 0), 'one attempt: each is slow and paid for')
+
+    def test_it_shares_the_light_models_resource_unless_it_has_its_own(self):
+        self.ask()
+        self.assertEqual(self.client_made.call_args.kwargs['base_url'], 'https://light.example/v1')
+        self.assertEqual(self.client_made.call_args.kwargs['api_key'], 'light-key')
+        with self.settings(AZURE_OPENAI_HEAVY_ENDPOINT='https://heavy.example/v1', AZURE_OPENAI_HEAVY_API_KEY='heavy-key',
+                           AZURE_OPENAI_HEAVY_REASONING_EFFORT='low'):
+            self.ask()
+        self.assertEqual(self.client_made.call_args.kwargs['base_url'], 'https://heavy.example/v1')
+        self.assertEqual(self.client_made.call_args.kwargs['api_key'], 'heavy-key')
+        self.assertEqual(self.sent['reasoning_effort'], 'low')
+
+    def test_without_a_deployment_or_credentials_there_is_none(self):
+        from core import llm
+        self.assertTrue(llm.has_heavy_model())
+        for missing in ({'AZURE_OPENAI_HEAVY_DEPLOYMENT': ''}, {'AZURE_OPENAI_API_KEY': ''}, {'AZURE_OPENAI_ENDPOINT': ''}):
+            with self.subTest(missing=missing), self.settings(**missing):
+                self.assertFalse(llm.has_heavy_model())
+
+    def test_half_an_answer_is_no_answer_and_only_the_reason_is_logged(self):
+        from core.llm import ProviderError
+        for reason, answer in (
+            ('Incomplete', {'content': '{"week": [', 'finish_reason': 'length'}), ('Refused', {'content': None, 'refusal': 'about peanuts'}),
+            ('Refused', {'content': '', 'finish_reason': 'content_filter'}), ('NotJSON', {'content': 'peanuts for everyone'}),
+            ('NotJSON', {'content': '["peanuts"]'}), ('NotJSON', {'content': None}),
+        ):
+            with self.subTest(reason=reason, answer=answer), self.assertLogs('core.llm', level='WARNING') as logs:
+                with self.assertRaisesMessage(ProviderError, reason) as failure:
+                    self.ask(**answer)
+            self.assertEqual(failure.exception.tokens, 1234, 'it was paid for all the same')
+            self.assertEqual(logs.output, [f'WARNING:core.llm:llm.failed error={reason} model=heavy'])
+
+
+class OfflineTestsTests(TestCase):
+    def test_no_test_can_reach_a_real_provider(self):
+        from core import llm
+        self.assertFalse(llm.has_heavy_model(), 'whatever is in .env')
+        with mock.patch('openai.OpenAI') as client:
+            for ask in (lambda: llm.complete([]), lambda: llm.write_json([], name='x', schema={})):
+                with self.assertRaises(llm.ProviderError):
+                    ask()
+        client.assert_not_called()
 
 
 class ProviderTimeoutTests(TestCase):

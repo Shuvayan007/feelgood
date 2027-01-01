@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block title %}{{ name }} — Feel Good{% endblock %}
+
+{% block content %}
+<a class="back-link" href="{% url 'lifts' %}">&larr; Back to Exercise weights</a>
+
+<div class="page-header">
+  <h1>{{ name }}</h1>
+  <p class="subtitle">Your heaviest set each time you logged it.</p>
+</div>
+
+<div class="summary-row">
+  {% for card in cards %}
+  <div class="summary-card">
+    <div class="label">{{ card.label }}</div>
+    <div class="value{% if forloop.first %} accent{% endif %}">{{ card.value }}</div>
+  </div>
+  {% endfor %}
+</div>
+
+<section class="card mb-2" aria-labelledby="trend-title">
+  <h2 class="card-title" id="trend-title">Trend</h2>
+  {% if chart %}{% include 'wellness/_chart.html' %}
+  {% else %}<p class="text-sm text-muted">A chart appears once you have logged it on two days.</p>{% endif %}
+  {% if mixed %}<p class="text-sm text-muted">Only weights counted the same way as the latest are compared and charted.</p>{% endif %}
+</section>
+
+<h2 class="section-title">History</h2>
+<div class="card table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Date</th><th scope="col">Heaviest set</th><th scope="col">Change</th>
+        <th scope="col"><span class="sr-only">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td>{{ row.entry.date|date:"D j M Y" }}</td>
+        <td><strong>{{ row.text }}</strong></td>
+        <td>{{ row.change|default:"—" }}</td>
+        <td>
+          <form method="post" action="{% url 'lift_remove' row.entry.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="link-button" aria-label="Remove what you logged on {{ row.entry.date|date:'j F Y' }}">Remove</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if more %}<p class="text-xs text-muted">Older entries are kept and counted above, but not listed.</p>{% endif %}
+</div>
+{% endblock %}

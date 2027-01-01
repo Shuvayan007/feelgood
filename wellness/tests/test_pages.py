@@ -1,5 +1,5 @@
 """The Nutrition and Activity pages, from the forms to what is stored."""
-from datetime import datetime, timezone as dt_timezone
+from datetime import date, datetime, timezone as dt_timezone
 from unittest import mock
 
 from django.contrib.auth import get_user_model
@@ -8,7 +8,7 @@ from django.urls import reverse
 
 from onboarding.services import ProfileService
 from wellness import services
-from wellness.models import ActivityEntry, MealEntry, WellnessRecord
+from wellness.models import ActivityEntry, LiftEntry, MealEntry, WellnessRecord
 from wellness.suggest.food_library import MEALS
 
 from .helpers import facts, person
@@ -53,7 +53,7 @@ class AddingTests(PageTestCase):
             (entry.activity, entry.title, entry.minutes, entry.effort, entry.time_of_day, entry.details, entry.source),
             ('running', 'River loop', 30, 2, 'morning', 'Easy pace\nAbout 4 km', 'added'),
         )
-        self.assertContains(response, 'River loop', count=3 * 3)  # the title, and the names of its two buttons
+        self.assertContains(response, 'River loop', count=3 * 4)  # in the overview, the title and its two buttons
         self.assertContains(response, '1 h 30 min')
 
     def test_only_the_essentials_are_needed(self):
@@ -152,7 +152,7 @@ class GeneratingTests(PageTestCase):
         meals = self.suggested(MealEntry)
         self.assertEqual({(meal.day, meal.slot) for meal in meals},
                          {(day, slot) for day in range(7) for slot in ('breakfast', 'lunch', 'dinner')})
-        self.assertTrue(all(meal.details.startswith('Made with ') for meal in meals))
+        self.assertTrue(all(meal.details.startswith('For one: ') and meal.calories for meal in meals))
         self.assertContains(response, 'Vegetarian')  # what it was based on
 
     def test_generating_again_replaces_suggestions_and_nothing_else(self):
@@ -335,10 +335,27 @@ class OverviewTests(PageTestCase):
         self.assertContains(page, 'Slept well')
         self.assertContains(page, 'hours: 7')
 
-    def test_the_navigation_leads_to_both_halves(self):
+    def test_the_navigation_leads_everywhere(self):
         page = self.page('dashboard')
-        for name in ('wellness', 'nutrition', 'activity'):
+        for name in ('wellness', 'nutrition', 'activity', 'body'):
             self.assertContains(page, f'href="{reverse(name)}"')
+        # Exercise weights is part of Activity, not a section of the sidebar or the tabs.
+        self.assertNotContains(page, '>Exercise weights</a>')
+        self.assertNotContains(self.page('activity'), '>Exercise weights</a>')
+
+    def test_the_wellness_group_opens_on_its_own_pages_only(self):
+        self.assertNotContains(self.page('dashboard'), 'aria-expanded="true"')
+        for name in ('wellness', 'nutrition', 'activity', 'body', 'lifts'):
+            with self.subTest(route=name):
+                self.assertContains(self.page(name), 'aria-expanded="true"')
+
+    def test_exercise_weights_shows_on_activitys_half_not_its_own(self):
+        LiftEntry.objects.create(
+            user=self.user, date=date(2026, 1, 5), exercise='Squat', key='squat', weight_kg=60, load='plates', reps=5)
+        page = self.page('wellness')
+        self.assertContains(page, 'Squat')
+        self.assertNotContains(page, 'id="lifts-title"')
+        self.assertContains(self.page('activity'), f'href="{reverse("lifts")}"')
 
 
 class AccessTests(PageTestCase):
@@ -346,6 +363,9 @@ class AccessTests(PageTestCase):
         for name in ('activity_generate', 'activity_clear', 'nutrition_generate', 'nutrition_clear'):
             with self.subTest(route=name):
                 self.assertEqual(self.client.get(reverse(name)).status_code, 405)
+        for name in ('body_remove', 'lift_remove'):
+            with self.subTest(route=name):
+                self.assertEqual(self.client.get(reverse(name, args=[1])).status_code, 405)
 
     def test_a_request_from_another_site_is_refused(self):
         strict = Client(enforce_csrf_checks=True)
@@ -356,7 +376,7 @@ class AccessTests(PageTestCase):
 
     def test_signing_in_comes_first(self):
         self.client.logout()
-        for name in ('wellness', 'activity', 'nutrition'):
+        for name in ('wellness', 'activity', 'nutrition', 'lifts', 'lift_log', 'body'):
             self.assertRedirects(self.client.get(reverse(name)), f'/login/?next={reverse(name)}', fetch_redirect_response=False)
 
 

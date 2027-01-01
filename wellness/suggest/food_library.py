@@ -310,6 +310,45 @@ def groups_for(label: str) -> frozenset[str]:
     return frozenset().union(*found)
 
 
+# ── names ───────────────────────────────────────────────────────
+
+# What the name of a dish may have in it besides its foods. The heavy model names the dishes it
+# comes up with, and a name can promise something that is not on the list ("with pesto", "kimchi
+# rice"). So a name is only used when every word in it is understood. Nothing goes in here that
+# stands for a food, or for something usually bought ready-made.
+_DISH_WORDS = frozenset(
+    'a an and or with on in of the over under two three one small large bowl plate salad slaw soup stew wrap roll '
+    'parcel stir fry fried grilled roast roasted baked steamed boiled poached scrambled scramble mashed mash '
+    'smashed crushed stuffed topped tossed layered loaded warm cold chilled hot fresh raw soaked overnight porridge '
+    'hash handful slice stick wedge juice style home homemade simple quick easy light hearty rustic classic everyday '
+    'crisp crispy crunchy creamy fluffy tender soft golden spiced mild tangy zesty smoky savoury green red white '
+    'yellow vegetable veggie veg mixed rainbow garden summer winter breakfast lunch dinner supper snack brunch pan '
+    'pot tray skillet sheet bake bhurji bhaji sabzi sabji tikka tikki kebab cutlet patty pancake chaat chutney raita '
+    'pilaf pilau thali medley finger bite cube ribbon drizzle side plain'.split()
+)
+_NAME = re.compile(r"[^\W\d_](?:[^\W\d_]|[ ,&'\u2019()/-]){1,79}")
+# Too little of a dish to name it after.
+_SEASONING = frozenset(
+    'oil spices cinnamon chilli black_pepper curry_leaves coriander_leaves herbs tamarind mustard_seeds garlic ginger '
+    'lemon soy_sauce onion'.split()
+)
+
+
+def name_for(text, portion: dict[str, int]) -> str:
+    """What to call a dish made of ``portion``: the name it was given if each word of it is either
+    something that really is in the dish or says how it is made, otherwise one made of what is."""
+    text = ' '.join(text.split()) if isinstance(text, str) else ''
+    if _NAME.fullmatch(text):
+        contains = frozenset(g for key in portion for g in INGREDIENTS[key].groups)
+        foods, words = find_foods(text)
+        if all(groups & contains for groups in foods) and _DISH_WORDS.issuperset(words):
+            return text[0].upper() + text[1:]
+    main = [key for key in portion if key not in _SEASONING] or list(portion)
+    names = [re.sub(r'\s*\(.*?\)', '', INGREDIENTS[key].name) for key in sorted(main, key=portion.get, reverse=True)[:3]]
+    name = f'{", ".join(names[:-1])} and {names[-1]}' if len(names) > 1 else names[0]
+    return name[0].upper() + name[1:]
+
+
 # ── meals ───────────────────────────────────────────────────────
 
 COLD = frozenset()                                              # nothing to cook with

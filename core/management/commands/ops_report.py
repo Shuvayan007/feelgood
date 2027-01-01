@@ -10,15 +10,17 @@ from datetime import timedelta
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand
-from django.db.models import Count
+from django.db.models import Count, Sum
 from django.utils import timezone
 
+from core.llm import has_heavy_model
 from memory.models import ConversationSummary, MemoryEntry
 from mentor.limits import limit, memory_enabled, summary_enabled
 from mentor.models import ChatTurn
 from onboarding.catalog import get_catalog
 from onboarding.catalog.schema import ELIGIBILITY_FIELD
 from onboarding.models import OnboardingSession, ProfileAnswer
+from wellness.models import PlannerRun
 
 
 def collect(hours: int = 24, now=None) -> dict:
@@ -42,6 +44,9 @@ def collect(hours: int = 24, now=None) -> dict:
     }
     stale_before = now - timedelta(seconds=limit('turn_stale_seconds'))
     stuck = ChatTurn.objects.filter(status=ChatTurn.Status.PENDING, updated_at__lt=stale_before).count()
+
+    asked = PlannerRun.objects.filter(started_at__gte=since)
+    unanswered = asked.filter(status=PlannerRun.Status.FAILED)
 
     return {
         'generated_at': now.isoformat(),
@@ -72,10 +77,19 @@ def collect(hours: int = 24, now=None) -> dict:
             'unchecked_entries': MemoryEntry.objects.filter(evidence_checked_at__isnull=True).count(),
             'summaries': ConversationSummary.objects.count(),
         },
+        # Weeks of activity and meals asked of the heavy model. Tokens are what they cost.
+        'planner': {
+            'asked': asked.count(),
+            'answered': asked.filter(status=PlannerRun.Status.DONE).count(),
+            'failed': unanswered.count(),
+            'failed_by_code': {row['error_code']: row['n'] for row in unanswered.values('error_code').annotate(n=Count('id'))},
+            'tokens': asked.aggregate(total=Sum('tokens'))['total'] or 0,
+        },
         'switches': {
             'onboarding_gate_enabled': settings.ONBOARDING_GATE_ENABLED,
             'memory_enabled': memory_enabled(),
             'summaries_enabled': summary_enabled(),
+            'heavy_model': has_heavy_model(),
         },
     }
 
@@ -83,7 +97,8 @@ def collect(hours: int = 24, now=None) -> dict:
 class Command(BaseCommand):
     help = (
         'Print non-sensitive operational counts: onboarding completion, chat turns that '
-        'failed or got stuck, and what has accumulated. Counts only: no content, no ids. '
+        'failed or got stuck, weeks asked of the heavy model and the tokens they took, and '
+        'what has accumulated. Counts only: no content, no ids. '
         'Failed deletions are not counted here: they log "chat.conversation.delete_failed".'
     )
 

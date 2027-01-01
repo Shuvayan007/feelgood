@@ -106,6 +106,9 @@ TEMPLATES = [
 
 WSGI_APPLICATION = 'feelgood.wsgi.application'
 
+# Without the provider's credentials, so that no test can reach a real model.
+TEST_RUNNER = 'core.runner.OfflineRunner'
+
 
 # Database — SQLite for development, PostgreSQL for production
 DATABASES = {
@@ -170,12 +173,26 @@ CORS_ALLOWED_ORIGINS = os.environ.get(
 ).split(',')
 
 # Azure OpenAI
+# The light model: talking with the mentor, reading onboarding replies, memory and summaries.
 AZURE_OPENAI_ENDPOINT = os.environ.get('AZURE_OPENAI_ENDPOINT', '')
 AZURE_OPENAI_API_KEY = os.environ.get('AZURE_OPENAI_API_KEY', '')
 AZURE_OPENAI_DEPLOYMENT = os.environ.get('AZURE_OPENAI_DEPLOYMENT', 'gpt-4o')
 AZURE_OPENAI_API_VERSION = os.environ.get('AZURE_OPENAI_API_VERSION', '2024-08-01-preview')
 # Default seconds to wait for the provider when a caller does not choose its own timeout.
 LLM_TIMEOUT_SECONDS = float(os.environ.get('LLM_TIMEOUT_SECONDS', '20'))
+
+# The heavy model: plans the weeks of exercise and meals (docs/wellness.md section 2). Set the
+# name of your deployment, which Azure may not let you call after the model itself. That is all
+# it needs in the same Azure resource as the light model; give it an endpoint and a key of its own
+# when it is in another. An empty name switches it off, and the built-in planner makes the weeks.
+AZURE_OPENAI_HEAVY_DEPLOYMENT = os.environ.get('AZURE_OPENAI_HEAVY_DEPLOYMENT', 'gpt-6.2-astra')
+AZURE_OPENAI_HEAVY_ENDPOINT = os.environ.get('AZURE_OPENAI_HEAVY_ENDPOINT', '')
+AZURE_OPENAI_HEAVY_API_KEY = os.environ.get('AZURE_OPENAI_HEAVY_API_KEY', '')
+# low, medium, high or xhigh: more thinking takes longer and costs more. Empty: its own default.
+AZURE_OPENAI_HEAVY_REASONING_EFFORT = os.environ.get('AZURE_OPENAI_HEAVY_REASONING_EFFORT', '')
+AZURE_OPENAI_HEAVY_TIMEOUT_SECONDS = float(os.environ.get('AZURE_OPENAI_HEAVY_TIMEOUT_SECONDS', '180'))
+# Every week it plans is paid for: how many one person can have in 24 hours.
+WELLNESS_AI_WEEKS_PER_DAY = int(os.environ.get('WELLNESS_AI_WEEKS_PER_DAY', '10'))
 
 # Login
 LOGIN_URL = '/login/'

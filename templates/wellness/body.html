@@ -1,0 +1,72 @@
+{% extends 'base.html' %}
+{% block title %}Body measurements — Feel Good{% endblock %}
+
+{% block content %}
+<div class="page-header">
+  <h1>Body measurements</h1>
+  <p class="subtitle">Your body weight and waist over time. Your calorie target follows your latest weight.</p>
+</div>
+{% include 'wellness/_tabs.html' with current='body' %}
+
+<div class="week-actions">
+  <section class="card" aria-labelledby="log-title">
+    <h2 class="card-title" id="log-title">Log a measurement</h2>
+    {% if from_profile %}<p class="text-sm text-muted">Your profile says {{ from_profile }}. Log today's weight to start tracking it.</p>{% endif %}
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% include 'wellness/_fields.html' %}
+      <button type="submit" class="btn btn-primary">Save</button>
+    </form>
+    <p class="text-xs text-muted mt-1">Fill in one or both. Saving a day you already logged updates it, and keeps what you leave blank.</p>
+  </section>
+
+  {% for measure in measures %}
+  <section class="card" aria-labelledby="measure-{{ forloop.counter }}">
+    <h2 class="card-title" id="measure-{{ forloop.counter }}">{{ measure.label }}</h2>
+    <p class="target-kcal">{{ measure.latest }} <span class="text-sm text-muted">on {{ measure.date|date:"j M Y" }}</span></p>
+    <dl class="week-basis">
+      {% for figure in measure.figures %}<dt>{{ figure.label }}</dt><dd>{{ figure.value }}</dd>{% endfor %}
+    </dl>
+    {% if measure.chart %}{% include 'wellness/_chart.html' with chart=measure.chart %}
+    {% else %}<p class="text-sm text-muted">A chart appears once you have logged it on two days.</p>{% endif %}
+  </section>
+  {% empty %}
+  <section class="card" aria-labelledby="trend-title">
+    <h2 class="card-title" id="trend-title">Your trend</h2>
+    <p class="text-sm text-muted">What you log shows up here, with a chart for each measurement.</p>
+  </section>
+  {% endfor %}
+</div>
+<p class="text-sm text-muted mb-2">Weight goes up and down from day to day, so look at a few weeks rather than one reading. Measure your waist at the same spot and time of day each time.</p>
+
+{% if rows %}
+<h2 class="section-title">History</h2>
+<div class="card table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Date</th><th scope="col">Body weight</th><th scope="col">Waist</th><th scope="col">Note</th>
+        <th scope="col"><span class="sr-only">Actions</span></th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in rows %}
+      <tr>
+        <td>{{ row.entry.date|date:"D j M Y" }}</td>
+        <td>{% if row.weight %}<strong>{{ row.weight }}</strong>{% if row.weight_change %} <span class="text-sm text-muted">{{ row.weight_change }}</span>{% endif %}{% else %}—{% endif %}</td>
+        <td>{% if row.waist %}<strong>{{ row.waist }}</strong>{% if row.waist_change %} <span class="text-sm text-muted">{{ row.waist_change }}</span>{% endif %}{% else %}—{% endif %}</td>
+        <td class="log-note">{{ row.entry.note }}</td>
+        <td>
+          <form method="post" action="{% url 'body_remove' row.entry.pk %}">
+            {% csrf_token %}
+            <button type="submit" class="link-button" aria-label="Remove what you logged on {{ row.entry.date|date:'j F Y' }}">Remove</button>
+          </form>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  {% if more %}<p class="text-xs text-muted">Older entries are kept and counted above, but not listed.</p>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

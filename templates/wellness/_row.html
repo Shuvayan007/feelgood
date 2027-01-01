@@ -7,9 +7,21 @@
   <h4>{{ row.title }}</h4>
   {% if row.facts %}<p class="text-sm text-muted">{{ row.facts }}</p>{% endif %}
   {% if not row.fits %}<p class="week-warning">No longer fits what you've told us. Please don't use it.</p>{% endif %}
+  {% if row.exercises %}
+    <ul class="exercise-list">
+      {% for exercise in row.exercises %}
+      <li><span>{{ exercise.name }}</span>{% if exercise.dose %} <strong>{{ exercise.dose }}</strong>{% endif %}
+        {% if exercise.last %}<a class="exercise-last" href="{{ exercise.last.url }}">Last: {{ exercise.last.text }} <span class="text-muted">({{ exercise.last.date|date:"j M" }})</span></a>{% endif %}</li>
+      {% endfor %}
+    </ul>
+    <p class="exercise-log"><a class="btn btn-secondary btn-sm" href="{{ row.log_url }}" aria-label="Log weights for {{ row.title }} on {{ row.day }}">Log weights</a></p>
+  {% elif row.unlisted %}
+    <p class="text-sm"><a href="{{ row.url }}">List the exercises</a> to log the weights you use.</p>
+  {% endif %}
+  {% if row.numbers %}<p class="meal-numbers">{{ row.numbers }}</p>{% endif %}
   {% if row.details %}
     {% if page.key == 'activity' %}
-      <details><summary class="text-sm">Details</summary><p class="week-details">{{ row.details }}</p></details>
+      <details><summary class="text-sm">{% if row.exercises %}How to{% else %}Details{% endif %}</summary><p class="week-details">{{ row.details }}</p></details>
     {% else %}
       <p class="week-details">{{ row.details }}</p>
     {% endif %}

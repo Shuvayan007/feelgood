@@ -1,0 +1,13 @@
+{# How the energy splits between protein, carbs and fat. ``grams`` has the gram amounts. #}
+<div class="macros">
+  <div class="macro-bar" aria-hidden="true">
+    <span class="macro-protein" style="width: {{ shares.protein }}%"></span>
+    <span class="macro-carbs" style="width: {{ shares.carbs }}%"></span>
+    <span class="macro-fat" style="width: {{ shares.fat }}%"></span>
+  </div>
+  <ul class="macro-legend">
+    <li><span class="macro-dot macro-protein" aria-hidden="true"></span>Protein {{ grams.protein }} g <span class="text-muted">({{ shares.protein }}%)</span></li>
+    <li><span class="macro-dot macro-carbs" aria-hidden="true"></span>Carbs {{ grams.carbs }} g <span class="text-muted">({{ shares.carbs }}%)</span></li>
+    <li><span class="macro-dot macro-fat" aria-hidden="true"></span>Fat {{ grams.fat }} g <span class="text-muted">({{ shares.fat }}%)</span></li>
+  </ul>
+</div>

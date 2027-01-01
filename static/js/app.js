@@ -51,6 +51,43 @@
     if (event.key === 'Escape') closeSidebar();
   });
 
+  // ── Collapsible sidebar groups, such as Wellness ────────────
+  document.querySelectorAll('[data-nav-group]').forEach(function (group) {
+    var toggle = group.querySelector('.nav-group-toggle');
+    if (!toggle) return;
+    var storageKey = 'nav-open:' + group.getAttribute('data-nav-group');
+    // The server already opens it while one of its own pages is showing; a person's own
+    // choice, remembered here, overrides that default on every other page.
+    var remembered = localStorage.getItem(storageKey);
+    if (remembered !== null) {
+      var open = remembered === 'true';
+      group.classList.toggle('open', open);
+      toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+    }
+    toggle.addEventListener('click', function () {
+      var nowOpen = group.classList.toggle('open');
+      toggle.setAttribute('aria-expanded', nowOpen ? 'true' : 'false');
+      localStorage.setItem(storageKey, nowOpen ? 'true' : 'false');
+    });
+  });
+
+  // ── Forms that take a while ────────────────────────────────
+  // data-wait holds what to say while the server works. The button goes quiet so that nobody
+  // presses it twice; the server refuses a second request as well.
+  document.querySelectorAll('form[data-wait]').forEach(function (form) {
+    form.addEventListener('submit', function () {
+      var button = form.querySelector('button[type="submit"]');
+      var status = form.querySelector('[role="status"]');
+      if (button) button.disabled = true;
+      if (status) status.textContent = form.getAttribute('data-wait');
+      form.setAttribute('aria-busy', 'true');
+    });
+  });
+  // Coming back with the browser's back button can show the page as it was left: still waiting.
+  window.addEventListener('pageshow', function (event) {
+    if (event.persisted && document.querySelector('form[data-wait][aria-busy]')) window.location.reload();
+  });
+
   // ── Alert auto-dismiss ──────────────────────────────────────
   document.querySelectorAll('.alert').forEach(function (alert) {
     var btn = alert.querySelector('.dismiss');

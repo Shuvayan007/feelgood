@@ -5,9 +5,11 @@ every route: lists, details, edits, deletes, nested creation, references and sum
 """
 from datetime import date
 from decimal import Decimal
+from unittest import mock
 
 from django.test import TestCase
 from django.urls import reverse
+from reportlab import rl_config
 
 from finance.models import ExpenseCategory, FinancialRecord
 from goals.models import Action, Goal, LifeDirection, Milestone
@@ -16,7 +18,7 @@ from memory.models import MemoryEntry
 from mentor.models import Conversation, Message, Proposal
 from onboarding.models import ProfileAnswer
 from onboarding.tests.helpers import make_user, onboard
-from wellness.models import ActivityEntry, MealEntry, WellnessRecord
+from wellness.models import ActivityEntry, BodyMeasurement, LiftEntry, MealEntry, WellnessRecord
 
 
 class OwnerIsolationTestCase(TestCase):
@@ -206,13 +208,41 @@ class WeekPagesTests(OwnerIsolationTestCase):
         self.assertEqual(self.activity.title, "Alice's walk")
 
     def test_pages_show_and_change_only_the_callers_own_week(self):
-        for name in ('wellness', 'activity', 'nutrition'):
+        for name in ('wellness', 'activity', 'nutrition', 'lifts', 'body'):
             with self.subTest(route=name):
                 self.assertNotContains(self.client.get(reverse(name)), 'Alice')
         for name in ('activity_generate', 'nutrition_generate', 'activity_clear', 'nutrition_clear'):
             self.client.post(reverse(name))
         self.assertTrue(ActivityEntry.objects.filter(pk=self.activity.pk).exists())
         self.assertTrue(MealEntry.objects.filter(pk=self.meal.pk).exists())
+
+    def test_a_download_holds_only_the_callers_own_week(self):
+        for name in ('activity_pdf', 'nutrition_pdf'):
+            with self.subTest(route=name), mock.patch.object(rl_config, 'pageCompression', 0):
+                content = self.client.get(reverse(name)).content
+                self.assertTrue(content.startswith(b'%PDF'))
+                self.assertNotIn(b'Alice', content)
+
+    def test_someone_elses_logs_cannot_be_seen_or_removed(self):
+        measured = BodyMeasurement.objects.create(
+            user=self.alice, date=date(2026, 1, 5), weight_kg=Decimal('64.5'), note="Alice's note")
+        lifted = LiftEntry.objects.create(
+            user=self.alice, date=date(2026, 1, 5), exercise="Alice's press", key='alicepres', weight_kg=40, load='each')
+        for name in ('wellness', 'body', 'lifts'):
+            self.assertNotContains(self.client.get(reverse(name)), 'Alice')
+        self.assertEqual(self.client.get(reverse('lift'), {'name': "Alice's press"}).status_code, 404)
+        for name, entry in (('body_remove', measured), ('lift_remove', lifted)):
+            self.assertEqual(self.client.post(reverse(name, args=[entry.pk])).status_code, 404)
+            self.assertTrue(type(entry).objects.filter(pk=entry.pk).exists())
+
+    def test_someone_elses_session_gives_away_nothing_on_the_log_page(self):
+        url = reverse('activity_log', args=[self.activity.pk])
+        self.assertEqual(self.client.get(url).status_code, 404)
+        # Logging from it is no different from logging without a session: it lands in one's own log.
+        self.client.post(url, {
+            'date': '2026-01-05', 'unit': 'kg', 'lift-TOTAL_FORMS': 1, 'lift-INITIAL_FORMS': 1,
+            'lift-0-exercise': 'Squat', 'lift-0-load': 'plates', 'lift-0-weight': 50, 'lift-0-reps': 5})
+        self.assertEqual([entry.user for entry in LiftEntry.objects.all()], [self.bob])
 
 
 class ReferencesStayInsideOneUsersDataTests(OwnerIsolationTestCase):

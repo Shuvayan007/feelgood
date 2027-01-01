@@ -147,6 +147,27 @@ body {
   flex-shrink: 0;
 }
 
+/* A collapsible group, such as Wellness: a link to its own page, a toggle beside it, and the
+   sections it holds, shown only while open. */
+.nav-group-row { display: flex; align-items: stretch; gap: 2px; }
+.nav-group-row .nav-group-link { flex: 1; min-width: 0; }
+.nav-group-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  background: none;
+  border: none;
+  border-radius: var(--radius-sm);
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.nav-group-toggle:hover { background: var(--bg); color: var(--text); }
+.nav-group-toggle .chevron { display: inline-block; font-size: 0.6875rem; transition: transform 0.15s ease; }
+.nav-group.open .nav-group-toggle .chevron { transform: rotate(180deg); }
+.nav-subgroup { display: none; flex-direction: column; gap: 2px; margin-top: 2px; }
+.nav-group.open .nav-subgroup { display: flex; }
+
 .sidebar-footer {
   padding: 0.75rem 1rem;
   border-top: 1px solid var(--border);
@@ -160,6 +181,7 @@ body {
 
 .main-content {
   flex: 1;
+  min-width: 0; /* so that a wide table scrolls in its box, not the whole page */
   margin-left: var(--sidebar-w);
   padding: 2rem 2.5rem;
   max-width: 960px;
@@ -405,7 +427,7 @@ select.form-control { appearance: auto; }
 
 /* ── Tables ────────────────────────────────────────────────── */
 
-.table-wrap { overflow-x: auto; margin-bottom: 1.5rem; }
+.table-wrap { position: relative; overflow-x: auto; margin-bottom: 1.5rem; }
 
 table {
   width: 100%;
@@ -1009,7 +1031,7 @@ td {
 
 /* ── Wellness: a week of meals or activity ─────────────────── */
 
-.tabs { display: flex; gap: 0.25rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border); }
+.tabs { display: flex; flex-wrap: wrap; gap: 0.25rem; margin-bottom: 1.25rem; border-bottom: 1px solid var(--border); }
 .tabs a {
   padding: 0.5rem 0.875rem;
   margin-bottom: -1px;
@@ -1070,6 +1092,43 @@ td {
   cursor: pointer;
 }
 .day-pick:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); }
+
+.page-header-actions { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.75rem; }
+.glance th[scope="row"] { font-size: 0.8125rem; text-transform: none; letter-spacing: 0; color: var(--text); border-bottom: 1px solid var(--border); }
+.glance tr.is-today th, .glance tr.is-today td { background: var(--accent-soft); }
+.exercise-list { list-style: none; margin: 0.375rem 0; padding: 0; display: grid; gap: 0.2rem; font-size: 0.8125rem; }
+.exercise-list li { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 0.75rem; }
+.exercise-list li > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.exercise-list strong { white-space: nowrap; }
+.exercise-last { flex-basis: 100%; font-size: 0.75rem; }
+.exercise-log { margin: 0.5rem 0; }
+.meal-numbers { font-size: 0.8125rem; font-weight: 600; }
+.day-total { margin-top: 0.5rem; padding-top: 0.625rem; border-top: 2px solid var(--border-strong); }
+.target-card { display: grid; gap: 1rem 2rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); margin-bottom: 1.5rem; }
+.target-kcal { font-size: 1.375rem; font-weight: 700; }
+.macro-bar { display: flex; height: 0.5rem; margin: 0.375rem 0; overflow: hidden; border-radius: 99px; background: var(--border); }
+.macro-legend { list-style: none; display: flex; flex-wrap: wrap; gap: 0.25rem 0.875rem; margin: 0 0 0.5rem; padding: 0; font-size: 0.75rem; }
+.macro-dot { display: inline-block; width: 0.625rem; height: 0.625rem; margin-right: 0.3rem; border-radius: 50%; }
+.macro-protein { background: var(--accent); }
+.macro-carbs { background: var(--secondary); }
+.macro-fat { background: var(--success); }
+.number-grid { display: grid; gap: 0 0.75rem; grid-template-columns: repeat(auto-fit, minmax(7rem, 1fr)); }
+.trend-chart { display: block; width: 100%; height: auto; }
+.trend-chart polyline { fill: none; stroke: var(--accent); stroke-width: 2.5; }
+.trend-chart circle { fill: var(--accent); }
+.chart-scale { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0.5rem; }
+.log-note { overflow-wrap: anywhere; }
+.session-links { list-style: none; display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0; padding: 0; }
+.lift-log { max-width: 720px; }
+.lift-row { padding: 0.875rem 0 0.25rem; border-top: 1px solid var(--border); }
+.lift-legend { padding: 0; font-weight: 600; overflow-wrap: anywhere; }
+.lift-fields { display: grid; gap: 0 0.75rem; grid-template-columns: 1fr 1fr; margin-top: 0.375rem; }
+.lift-load, .lift-exercise { grid-column: 1 / -1; }
+.lift-name { text-transform: none; letter-spacing: 0; font-size: 0.875rem; white-space: normal; border-bottom: 1px solid var(--border); }
+@media (min-width: 560px) {
+  .lift-fields { grid-template-columns: 1fr 1fr 2fr; }
+  .lift-load { grid-column: auto; }
+}
 
 /* ── Onboarding ────────────────────────────────────────────── */
 

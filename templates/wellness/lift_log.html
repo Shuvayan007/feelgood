@@ -1,0 +1,53 @@
+{% extends 'base.html' %}
+{% block title %}Log weights — Feel Good{% endblock %}
+
+{% block content %}
+<a class="back-link" href="{% if session %}{% url 'activity' %}{% else %}{% url 'lifts' %}{% endif %}">&larr; Back to {% if session %}Activity{% else %}Exercise weights{% endif %}</a>
+
+<div class="page-header">
+  <h1>Log weights</h1>
+  <p class="subtitle">{% if session %}{{ session.title }}, {{ session.get_day_display }}{% else %}Any exercise, on any day{% endif %}</p>
+</div>
+
+<form method="post" class="card lift-log" novalidate>
+  {% csrf_token %}
+  {{ formset.management_form }}
+  {% if day.errors or formset.total_error_count %}<p class="form-error mb-1" role="alert">Please check what is marked below. Nothing has been saved yet.</p>{% endif %}
+  {% for error in formset.non_form_errors %}<p class="form-error">{{ error }}</p>{% endfor %}
+  <div class="number-grid">
+    {% for field in day %}
+    <div class="form-group">
+      <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+      {{ field }}
+      {% for error in field.errors %}<p class="form-error" id="{{ field.auto_id }}_error">{{ error }}</p>{% endfor %}
+    </div>
+    {% endfor %}
+  </div>
+  <p class="text-sm text-muted">Enter your heaviest set of each exercise, and leave blank what you didn't do. Logging an exercise again for the same day replaces it.</p>
+  {% if session and not session.exercises %}
+    <p class="text-sm"><a href="{% url 'activity_entry' session.pk %}">List this session's exercises</a> to get a row for each.</p>
+  {% endif %}
+
+  {% for row in rows %}
+  <div class="lift-row">
+    <fieldset class="ob-fieldset">
+      <legend class="lift-legend">{% if row.name %}{{ row.name }}{% if row.dose %} <span class="text-muted">{{ row.dose }}</span>{% endif %}{% else %}Another exercise{% endif %}</legend>
+      {% if row.last %}<p class="text-sm text-muted">Last time: <a href="{{ row.last.url }}">{{ row.last.text }}</a>, {{ row.last.date|date:"j M Y" }}</p>{% endif %}
+      {% if row.name %}{{ row.form.exercise.as_hidden }}{% endif %}
+      <div class="lift-fields{% if not row.name %} has-name{% endif %}">
+        {% for field in row.form %}
+          {% if field.name != 'exercise' or not row.name %}
+          <div class="form-group lift-{{ field.name }}">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {{ field }}
+            {% for error in field.errors %}<p class="form-error" id="{{ field.auto_id }}_error">{{ error }}</p>{% endfor %}
+          </div>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </fieldset>
+  </div>
+  {% endfor %}
+  <button type="submit" class="btn btn-primary">Save</button>
+</form>
+{% endblock %}

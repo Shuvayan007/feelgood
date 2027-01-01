@@ -52,8 +52,11 @@ class Facts:
 
     def today(self) -> int:
         """Today's weekday where the person is (Monday is 0)."""
+        return timezone.localdate(timezone=self.zone()).weekday()
+
+    def zone(self) -> ZoneInfo:
+        """Their timezone, or UTC."""
         try:
-            zone = ZoneInfo(self.value('communication.timezone', 'UTC'))
+            return ZoneInfo(self.value('communication.timezone', 'UTC'))
         except (ZoneInfoNotFoundError, ValueError):
-            zone = ZoneInfo('UTC')
-        return timezone.localdate(timezone=zone).weekday()
+            return ZoneInfo('UTC')

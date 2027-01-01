@@ -167,7 +167,7 @@ Recommendations should reflect the user's goals, preferences, experience, availa
 
 Wellness guidance is intended for general education and habit support, not medical diagnosis or treatment.
 
-Implemented so far: Wellness has two halves, **Activity** and **Nutrition**, each a normal Monday-to-Sunday week. Users add what they already do or eat, have the rest suggested from their questionnaire answers, or both; generating again never changes what they added. Suggestions come from fixed rules and libraries on the server, not from the language model, so health answers stay private and a reported allergy is checked against every ingredient. The rules, and the professional review they need before real use, are in [docs/wellness.md](docs/wellness.md).
+Implemented so far: Wellness has a normal Monday-to-Sunday week of **Activity** and one of **Nutrition**. Users add what they already do or eat, have the rest suggested from their questionnaire answers, or both; generating again never changes what they added. A strength week is a training plan with named sessions, exercises, sets and repetitions; meals come with calories, macros and an estimated daily target. Both weeks download as a PDF. **Exercise weights** logs what was lifted for each exercise and **Body measurements** logs body weight and waist, each with its history and trend. A second, heavier model plans the weeks (GPT-6.2 Astra on Azure by default), choosing only from foods and exercises that suit the person; the server checks every ingredient and exercise and works out the numbers. It is never told a health answer, only what those answers leave to choose from. Without it, or when it does not answer, a built-in planner works from the same rules. The rules, what the model is told, and the professional review needed before real use are in [docs/wellness.md](docs/wellness.md).
 
 ### 6. Personal Finance and Expense Management
 
@@ -422,7 +422,7 @@ The `pgvector` extension is planned for semantic retrieval where appropriate.
 | Memory | `MemoryEntry`, `ConversationSummary` | Verified, user-scoped memories with provenance and expiry, and a summary of a conversation's older messages. See [docs/chat-context.md](docs/chat-context.md). |
 | Habits | `Habit`, `HabitLog` | Habit definitions, completions, and consistency. |
 | Finance | `ExpenseCategory`, `FinancialRecord`, `Budget` | Income, expenses, categories, and budget tracking. |
-| Wellness | `WellnessRecord`, `ActivityEntry`, `MealEntry` | Dated workout, measurement, nutrition, and sleep records; the normal week of activities and meals. See [docs/wellness.md](docs/wellness.md). |
+| Wellness | `ActivityEntry`, `MealEntry`, `LiftEntry`, `BodyMeasurement`, `PlannerRun`, `WellnessRecord` | The normal week of activities and meals; logs of exercise weights and body measurements; requests to the planning model; other dated records. See [docs/wellness.md](docs/wellness.md). |
 
 These are the planned core models. Additional models and relationships may be introduced as implementation requirements become clearer.
 
@@ -675,6 +675,7 @@ AZURE_OPENAI_ENDPOINT=
 AZURE_OPENAI_API_KEY=
 AZURE_OPENAI_DEPLOYMENT=
 AZURE_OPENAI_API_VERSION=
+AZURE_OPENAI_HEAVY_DEPLOYMENT=
 ```
 
 These are illustrative configuration names. The actual settings are listed, with their defaults, in [`.env.example`](.env.example).

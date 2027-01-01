@@ -1,5 +1,7 @@
 """The libraries are data that people's safety rests on, so the data itself is tested: what a meal
 is called against what it is made of, and what an exercise is against what it is tagged as."""
+import re
+
 from django.test import SimpleTestCase
 
 from onboarding.catalog import get_catalog
@@ -153,7 +155,7 @@ class ActivityLibraryTests(SimpleTestCase):
         for item in ITEMS.values():
             text = f'{item.name} {getattr(item, "how", "")}'.lower()
             with self.subTest(item=item.key):
-                if any(word in text for word in ('run', 'jog', 'jump', 'high knees')):
+                if any(re.search(rf'\b{word}', text) for word in ('run', 'jog', 'jump', 'high knees')):
                     self.assertTrue(item.impact)
                 if any(word in text for word in ('barbell', 'kettlebell', 'deadlift', 'leg press')):
                     self.assertTrue(item.heavy)

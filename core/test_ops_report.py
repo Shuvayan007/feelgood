@@ -8,6 +8,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from core.management.commands.ops_report import collect
+from wellness.models import PlannerRun
 from memory.models import ConversationSummary, MemoryEntry
 from mentor.models import ChatTurn, Conversation, Message
 from onboarding.tests.helpers import adult, make_user, onboard
@@ -100,5 +101,11 @@ class OpsReportTests(TestCase):
         with override_settings(ONBOARDING_GATE_ENABLED=False, MENTOR_MEMORY_ENABLED=False):
             switches = collect()['switches']
         self.assertEqual(switches, {
-            'onboarding_gate_enabled': False, 'memory_enabled': False, 'summaries_enabled': True,
+            'onboarding_gate_enabled': False, 'memory_enabled': False, 'summaries_enabled': True, 'heavy_model': False,
         })
+
+    def test_what_the_heavy_model_was_asked_and_took_is_counted(self):
+        for status, code, tokens in (('done', '', 9000), ('done', '', 4000), ('failed', 'NotFoundError', None), ('running', '', None)):
+            PlannerRun.objects.create(user=self.done, part='activity', status=status, error_code=code, tokens=tokens)
+        self.assertEqual(collect()['planner'], {
+            'asked': 4, 'answered': 2, 'failed': 1, 'failed_by_code': {'NotFoundError': 1}, 'tokens': 13000})

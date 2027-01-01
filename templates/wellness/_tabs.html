@@ -1,5 +1,6 @@
-{# The two halves of Wellness. ``current`` is the key of the page being shown. #}
+{# The parts of Wellness. ``current`` is the key of the page being shown. Exercise weights (``lifts``) is part of Activity, not a tab of its own. #}
 <nav class="tabs" aria-label="Wellness">
   <a href="{% url 'nutrition' %}"{% if current == 'nutrition' %} aria-current="page"{% endif %}>Nutrition</a>
-  <a href="{% url 'activity' %}"{% if current == 'activity' %} aria-current="page"{% endif %}>Activity</a>
+  <a href="{% url 'activity' %}"{% if current == 'activity' or current == 'lifts' %} aria-current="page"{% endif %}>Activity</a>
+  <a href="{% url 'body' %}"{% if current == 'body' %} aria-current="page"{% endif %}>Body measurements</a>
 </nav>

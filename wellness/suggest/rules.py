@@ -354,6 +354,22 @@ def _allergies(facts: Facts, stops: list, notes: list) -> set[str]:
     return set().union(*(groups for groups in found.values() if groups))
 
 
+def food_health_stops(facts: Facts) -> list[Stop]:
+    """What in someone's health means food is for a professional to decide: no suggested
+    meals, and no calorie or macro targets."""
+    stops = []
+    advice = facts.items('health.clinician_dietary_advice')
+    if any(a not in DIET_ADVICE_AVOIDS and a not in DIET_ADVICE_WELCOMES for a in advice):
+        stops.append(FOOD_ADVICE_WE_CANNOT_CHECK)
+    conditions = set(facts.items('health.conditions'))
+    medicines = set(facts.items('health.medication_categories'))
+    if conditions & FOOD_IS_TREATMENT or medicines & FOOD_INTERACTS_WITH:
+        stops.append(FOOD_NEEDS_A_PROFESSIONAL)
+    if facts.value('health.pregnancy_considerations', 'not_applicable') != 'not_applicable':
+        stops.append(PREGNANCY)
+    return stops
+
+
 def nutrition_limits(facts: Facts) -> NutritionLimits:
     if not facts.ready:
         return NutritionLimits(stops=(NOT_READY,))
@@ -362,17 +378,12 @@ def nutrition_limits(facts: Facts) -> NutritionLimits:
     avoid: set[str] = set()
 
     advice = facts.items('health.clinician_dietary_advice')
-    if any(a not in DIET_ADVICE_AVOIDS and a not in DIET_ADVICE_WELCOMES for a in advice):
-        stops.append(FOOD_ADVICE_WE_CANNOT_CHECK)
     for item in advice:
         if item in DIET_ADVICE_AVOIDS:
             strict.add(DIET_ADVICE_AVOIDS[item])
     conditions = set(facts.items('health.conditions'))
     medicines = set(facts.items('health.medication_categories'))
-    if conditions & FOOD_IS_TREATMENT or medicines & FOOD_INTERACTS_WITH:
-        stops.append(FOOD_NEEDS_A_PROFESSIONAL)
-    if facts.value('health.pregnancy_considerations', 'not_applicable') != 'not_applicable':
-        stops.append(PREGNANCY)
+    stops += food_health_stops(facts)
 
     labels = facts.items('food.intolerances')
     found = {label: groups_for(label) for label in labels}

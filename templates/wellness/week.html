@@ -2,9 +2,12 @@
 {% block title %}{{ page.title }} — Feel Good{% endblock %}
 
 {% block content %}
-<div class="page-header">
-  <h1>{{ page.title }}</h1>
-  <p class="subtitle">Your normal week, Monday to Sunday. It stays like this until you change it.</p>
+<div class="page-header page-header-actions">
+  <div>
+    <h1>{{ page.title }}</h1>
+    <p class="subtitle">Your normal week, Monday to Sunday. It stays like this until you change it.</p>
+  </div>
+  <a class="btn btn-secondary" href="{{ pdf_url }}" download><span aria-hidden="true">&#8595;</span> Download as PDF</a>
 </div>
 {% include 'wellness/_tabs.html' with current=page.key %}
 
@@ -23,6 +26,36 @@
   </div>
   {% endfor %}
 </div>
+
+{% if page.key == 'nutrition' %}
+<section class="card target-card" aria-labelledby="target-title">
+  <div>
+    <h2 class="card-title" id="target-title">Your daily target</h2>
+    {% if target.target %}
+      <p class="target-kcal">{{ target.target.kcal|floatformat:"0g" }} kcal a day</p>
+      {% include 'wellness/_macros.html' with grams=target.target shares=target.shares %}
+      <p class="text-sm text-muted">{{ target.target.basis }}</p>
+      {% for note in target.notes %}
+        <p class="text-sm">{{ note.text }}{% if note.link %} <a href="{{ note.link.url }}">{{ note.link.action }}</a>{% endif %}</p>
+      {% endfor %}
+    {% else %}
+      <p class="text-sm">{{ target.reason }}</p>
+      {% if target.link %}<p class="mt-1"><a class="btn btn-secondary btn-sm" href="{{ target.link.url }}">{{ target.link.action }}</a></p>{% endif %}
+    {% endif %}
+  </div>
+  <div>
+    <h2 class="card-title">What your week averages</h2>
+    {% if average %}
+      <p class="target-kcal">{{ average.kcal|floatformat:"0g" }} kcal a day</p>
+      {% include 'wellness/_macros.html' with grams=average shares=average.shares %}
+      <p class="text-sm text-muted">Over the {{ average.days }} day{{ average.days|pluralize }} with numbers{% if average.uncounted %}; {{ average.uncounted }} meal{{ average.uncounted|pluralize }} without numbers {{ average.uncounted|pluralize:"is,are" }} left out{% endif %}.</p>
+    {% else %}
+      <p class="text-sm text-muted">Generate a week, or add your meals with their numbers, to see calories and macros here.</p>
+    {% endif %}
+    <p class="text-xs text-muted">Estimates from typical food values for the listed amounts, not a prescription. Grains and dals are weighed dry, beans and chickpeas cooked.</p>
+  </div>
+</section>
+{% endif %}
 
 <div class="week-actions">
   <section class="card" aria-labelledby="add-title">
@@ -46,11 +79,16 @@
         <p class="text-sm mb-1"><a href="{{ stop.url }}"{% if stop.primary %} class="btn btn-primary btn-sm mt-1"{% endif %}>{{ stop.action }}</a></p>
       {% endfor %}
       <p class="text-sm text-muted">You can still add your own.</p>
+    {% elif in_flight %}
+      <p class="text-sm" role="status"><strong>Your week is being put together.</strong> It takes a minute or two.</p>
+      <p class="mt-1"><a class="btn btn-secondary btn-sm" href="{% url page.key %}">See if it's ready</a></p>
     {% else %}
       <p class="text-sm text-muted">{{ page.generate_text }} Anything you added stays as it is.</p>
-      <form method="post" action="{{ generate_url }}" class="mt-1">
+      {% if ai %}<p class="text-sm text-muted">{{ page.ai_text }}</p>{% endif %}
+      <form method="post" action="{{ generate_url }}" class="mt-1"{% if ai %} data-wait="Putting your week together. This takes a minute or two, and you can leave this page: the week will be here when you come back."{% endif %}>
         {% csrf_token %}
         <button type="submit" class="btn btn-primary">{% if has_suggestions %}Generate again{% else %}Generate my week{% endif %}</button>
+        {% if ai %}<p class="text-sm mt-1" role="status"></p>{% endif %}
       </form>
       {% if notes or unknown %}
         <h3 class="week-subtitle">What we keep to</h3>
@@ -81,7 +119,32 @@
       </form>
     {% endif %}
   </section>
+
+  {% if page.key == 'activity' %}
+  <section class="card" aria-labelledby="lifts-title">
+    <h2 class="card-title" id="lifts-title">Exercise weights</h2>
+    <p class="text-sm text-muted">Log what you lift as you go, from &ldquo;Log weights&rdquo; on a strength session below, and see how each exercise has moved.</p>
+    <p class="mt-1"><a class="btn btn-secondary btn-sm" href="{% url 'lifts' %}">Track your exercise weights</a></p>
+  </section>
+  {% endif %}
 </div>
+
+{% if page.key == 'activity' and has_entries %}
+<h2 class="section-title">Week at a glance</h2>
+<div class="card table-wrap">
+  <table class="glance">
+    <thead><tr><th scope="col">Day</th><th scope="col">Session</th></tr></thead>
+    <tbody>
+      {% for day in days %}
+      <tr{% if day.today %} class="is-today"{% endif %}>
+        <th scope="row">{{ day.name }}</th>
+        <td>{% if day.session %}{{ day.session }}{% else %}Rest{% if day.rest %}; ordinary walking is fine{% endif %}{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endif %}
 
 <h2 class="section-title">Your week</h2>
 <div class="week">
@@ -91,8 +154,19 @@
     {% for row in day.rows %}
       {% include 'wellness/_row.html' %}
     {% empty %}
-      <p class="text-sm text-muted">Nothing planned</p>
+      {% if page.key == 'activity' and has_entries %}
+        <p class="text-sm"><strong>Rest day.</strong>{% if day.rest %} <span class="text-muted">{{ day.rest }}</span>{% endif %}</p>
+      {% else %}
+        <p class="text-sm text-muted">Nothing planned</p>
+      {% endif %}
     {% endfor %}
+    {% if day.totals %}
+      <div class="day-total">
+        <p class="text-sm"><strong>Day total: {{ day.totals.kcal|floatformat:"0g" }} kcal</strong></p>
+        {% include 'wellness/_macros.html' with grams=day.totals shares=day.totals.shares %}
+        {% if day.totals.uncounted %}<p class="text-xs text-muted">{{ day.totals.uncounted }} without numbers, not counted.</p>{% endif %}
+      </div>
+    {% endif %}
   </section>
   {% endfor %}
 </div>

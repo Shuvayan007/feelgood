@@ -276,8 +276,8 @@ after a failure; nothing relies on colour alone; animation respects `prefers-red
 ## 7. Safety
 
 * **The model is told** not to diagnose, prescribe or promise safety, not to write detailed
-  workout or meal plans (it points to the Activity and Nutrition pages, which suggest a week by
-  fixed rules: [wellness.md](wellness.md)), and to send anything medical to a qualified
+  workout or meal plans (it points to the Activity and Nutrition pages, where another model plans a
+  week within fixed rules: [wellness.md](wellness.md)), and to send anything medical to a qualified
   professional, with urgent care for anything severe or sudden (`SAFETY_NOTE` in `mentor/orchestrator.py`). Its health and
   safety details are never shared with it (section 1).
 * **A fixed notice does not depend on the model.** [`mentor/safety.py`](../mentor/safety.py)

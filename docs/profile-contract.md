@@ -69,7 +69,7 @@ canonical `unit`.
 |---|---|
 | `form` | Entered during onboarding through a structured control or the onboarding API. |
 | `chat` | Extracted from the onboarding conversation and then confirmed by the user at review. |
-| `profile_edit` | Changed later from the profile page or API (after onboarding completed). |
+| `profile_edit` | Changed later from the profile page or API (after onboarding completed), or by logging a body weight ([wellness.md](wellness.md) section 5). |
 | `legacy_profile` | Carried over from profile data entered before the questionnaire existed, then confirmed. |
 
 Questions that go out of date carry `refresh_after_days`; the contract reports
@@ -105,7 +105,8 @@ the eligibility gate and provenance are identical everywhere. Models also valida
   profile page or API.
 * Answering `false` (under 18) stores only that declaration and **erases every other
   answer, suggestion and mirrored profile value** (and the legacy `profile_data`), and the
-  activities and meals that were suggested from those answers. It also
+  activities and meals that were suggested from those answers, with the logs of body
+  measurements and exercise weights. It also
   **deletes the user's onboarding conversation(s)**, because the chat holds those answers
   word for word and the explanation they are shown says nothing else was kept. The reply
   to that turn is returned but not stored. Other conversations are not part of onboarding

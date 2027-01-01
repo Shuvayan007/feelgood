@@ -63,14 +63,26 @@
          {% if request.path == '/finance/' %}aria-current="page"{% endif %}>
         <span class="nav-icon" aria-hidden="true">&#8377;</span> Finance
       </a>
-      <a href="{% url 'wellness' %}" class="{% if request.path == '/wellness/' %}active{% endif %}"
-         {% if request.path == '/wellness/' %}aria-current="page"{% endif %}>
-        <span class="nav-icon" aria-hidden="true">&#9829;</span> Wellness
-      </a>
-      <a href="{% url 'nutrition' %}" class="nav-sub{% if '/wellness/nutrition' in request.path %} active{% endif %}"
-         {% if '/wellness/nutrition' in request.path %}aria-current="page"{% endif %}>Nutrition</a>
-      <a href="{% url 'activity' %}" class="nav-sub{% if '/wellness/activity' in request.path %} active{% endif %}"
-         {% if '/wellness/activity' in request.path %}aria-current="page"{% endif %}>Activity</a>
+      <div class="nav-group{% if '/wellness/' in request.path %} open{% endif %}" data-nav-group="wellness">
+        <div class="nav-group-row">
+          <a href="{% url 'wellness' %}" class="nav-group-link{% if request.path == '/wellness/' %} active{% endif %}"
+             {% if request.path == '/wellness/' %}aria-current="page"{% endif %}>
+            <span class="nav-icon" aria-hidden="true">&#9829;</span> Wellness
+          </a>
+          <button type="button" class="nav-group-toggle" aria-expanded="{% if '/wellness/' in request.path %}true{% else %}false{% endif %}"
+                  aria-controls="wellness-subnav" aria-label="Wellness sections">
+            <span class="chevron" aria-hidden="true">&#9662;</span>
+          </button>
+        </div>
+        <div class="nav-subgroup" id="wellness-subnav">
+          <a href="{% url 'nutrition' %}" class="nav-sub{% if '/wellness/nutrition' in request.path %} active{% endif %}"
+             {% if '/wellness/nutrition' in request.path %}aria-current="page"{% endif %}>Nutrition</a>
+          <a href="{% url 'activity' %}" class="nav-sub{% if '/wellness/activity' in request.path or '/wellness/exercise-weights' in request.path %} active{% endif %}"
+             {% if '/wellness/activity' in request.path or '/wellness/exercise-weights' in request.path %}aria-current="page"{% endif %}>Activity</a>
+          <a href="{% url 'body' %}" class="nav-sub{% if '/wellness/body' in request.path %} active{% endif %}"
+             {% if '/wellness/body' in request.path %}aria-current="page"{% endif %}>Body measurements</a>
+        </div>
+      </div>
       <a href="{% url 'profile' %}" class="{% if request.path == '/profile/' %}active{% endif %}"
          {% if request.path == '/profile/' %}aria-current="page"{% endif %}>
         <span class="nav-icon" aria-hidden="true">&#9786;</span> Profile

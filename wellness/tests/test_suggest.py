@@ -15,6 +15,16 @@ from wellness.suggest.rules import activity_limits, nutrition_limits
 from .helpers import facts, options
 
 FULL_WEEK = {day: 60 for day in DAYS}
+# Which muscles each kind of exercise works, and what the test's own sessions train. By hand.
+MUSCLES = {'squat': 'legs', 'hinge': 'legs', 'legs': 'legs', 'push': 'push', 'pull': 'pull'}
+NAMED = {'Upper A': {'push', 'pull'}, 'Push day': {'push'}, 'Legs': {'legs'}, 'Gym': {'push', 'pull', 'legs'}}
+# Someone who trains like the plan the splits were modelled on.
+LIFTER = {
+    'schedule.weekly_availability': {day: 90 for day in DAYS}, 'activity.current_level': 'very_active',
+    'activity.training_history': 'experienced', 'activity.sessions_per_week_now': 7, 'activity.rest_days_per_week': 1,
+    'goals.focus_areas': ['build_muscle', 'improve_endurance'], 'environment.locations': ['gym', 'outdoors'],
+    'activity.preferred_activities': ['strength_training', 'running'],
+}
 
 
 def activity_week(answers=None, own=None, seed=1):
@@ -24,7 +34,7 @@ def activity_week(answers=None, own=None, seed=1):
 
 def meal_week(answers=None, own=(), seed=1):
     known = facts(answers)
-    return nutrition.build_week(known, nutrition_limits(known), set(own), random.Random(seed))
+    return nutrition.build_week(known, nutrition_limits(known), dict.fromkeys(own), random.Random(seed))
 
 
 def some(rng, field_id, most=3):
@@ -37,7 +47,19 @@ def one(rng, field_id):
     return None if rng.random() < 0.2 else rng.choice(options(field_id))
 
 
-class RandomPeopleActivityTests(SimpleTestCase):
+def made_of(entry) -> set[str]:
+    """The ingredients of a meal, from the library or composed by the heavy model ("rice:75")."""
+    return {
+        food for source in entry['built_from']
+        for food in (MEALS[source].ingredients if ':' not in source else [source.split(':')[0]])
+    }
+
+
+class ActivityChecks:
+    """A random person, and what has to hold for any week that is suggested to them."""
+
+    most_sets, longest_lifting = 3, 60
+
     def random_answers(self, rng):
         liked = some(rng, 'activity.preferred_activities', 5)
         injuries = None if rng.random() < 0.1 else [
@@ -77,6 +99,8 @@ class RandomPeopleActivityTests(SimpleTestCase):
                 'activity.sessions_per_week_now': rng.choice([None, 6]), 'activity.rest_days_per_week': None,
                 'activity.recovery': None, 'habits.sleep_quality': None,
             })
+            if rng.random() < 0.5:  # and some of those go to a gym to lift
+                answers.update({'environment.locations': ['gym', 'outdoors'], 'goals.focus_areas': ['build_muscle']})
         return answers
 
     def check(self, answers, own, week):
@@ -89,12 +113,18 @@ class RandomPeopleActivityTests(SimpleTestCase):
         moves = [item for item in used if isinstance(item, Move)]
 
         days = [entry['day'] for entry in week]
-        self.assertEqual(len(days), len(set(days)), 'one suggestion a day')
+        for day, count in Counter(days).items():
+            if count > 1:  # only ever a run and, later, lifting
+                both = [entry for entry in week if entry['day'] == day]
+                self.assertEqual(sorted(activity.KIND_OF[e['activity']] for e in both), ['cardio', 'strength'])
+                self.assertIn('running', [e['activity'] for e in both])
         self.assertFalse(set(days) & set(own), "never on a day of the person's own")
-        self.assertLessEqual(len(week) + len(own), max(6, len(own)), 'at least one day off')
+        self.assertLessEqual(len(set(days) | set(own)), max(6, len(own)), 'at least one day off')
         for entry in week:
             self.assertGreaterEqual(entry['minutes'], 10)
-            self.assertLessEqual(entry['minutes'], diary[DAYS[entry['day']]], 'fits in the time they have')
+        for day in set(days):
+            self.assertLessEqual(
+                sum(e['minutes'] for e in week if e['day'] == day), diary[DAYS[day]], 'fits in the time they have')
         if answers['schedule.weekly_hours_budget'] is not None and week:
             total = sum(e['minutes'] for e in week) + sum(mine.minutes for mine in own.values())
             self.assertLessEqual(total, answers['schedule.weekly_hours_budget'] * 60)
@@ -132,31 +162,53 @@ class RandomPeopleActivityTests(SimpleTestCase):
         disliked = set(items('activity.disliked_activities'))
         self.assertFalse(disliked & {entry['activity'] for entry in week})
         for entry in week:
-            self.assertLessEqual(entry['minutes'], getattr(ITEMS[entry['built_from'][0]], 'longest', 60), entry['title'])
+            self.assertLessEqual(
+                entry['minutes'], getattr(ITEMS[entry['built_from'][0]], 'longest', self.longest_lifting), entry['title'])
         for session in sessions:
             self.assertTrue(not session.where or session.where & have, f'{session.key}: nowhere to do it')
             if session.only_if_liked:
                 self.assertIn(session.activity, items('activity.preferred_activities'))
         for move in moves:
             self.assertTrue(all(choice & have for choice in move.equipment), f'{move.key}: no equipment for it')
-        hard = {e['day'] for e in week if e['effort'] == HARD} | {day for day, mine in own.items() if mine.hard}
-        suggested_hard = {e['day'] for e in week if e['effort'] == HARD}
-        self.assertFalse({(day + 1) % 7 for day in suggested_hard} & hard, 'no two hard days in a row')
-        self.assertFalse({(day - 1) % 7 for day in suggested_hard} & hard, 'no two hard days in a row')
-        strength = {e['day'] for e in week if isinstance(ITEMS[e['built_from'][0]], Move)}
-        strength_too = strength | {day for day, mine in own.items() if 'strength' in mine.kinds}
-        for day in strength:
-            self.assertFalse({(day - 1) % 7, (day + 1) % 7} & strength_too, 'muscles get a day in between')
+        hard_cardio = {e['day'] for e in week if e['effort'] == HARD and activity.KIND_OF[e['activity']] != 'strength'}
+        hard = hard_cardio | {day for day, mine in own.items() if mine.hard}
+        self.assertFalse({(day + 1) % 7 for day in hard_cardio} & hard, 'no two hard days in a row')
+        self.assertFalse({(day - 1) % 7 for day in hard_cardio} & hard, 'no two hard days in a row')
 
+        lifting = {}
+        for entry in week:
+            used_here = [ITEMS[key] for key in entry['built_from']]
+            if not isinstance(used_here[0], Move):
+                continue
+            lifting[entry['day']] = {MUSCLES[m.pattern] for m in used_here if m.pattern in MUSCLES}
+            names = ' / '.join(e['name'] for e in entry['exercises']).casefold()
+            for move in used_here:
+                self.assertIn(move.name.casefold(), names, 'every exercise is listed')
+            for exercise in entry['exercises']:
+                self.assertIn(exercise['sets'], range(1, self.most_sets + 1))
+                self.assertTrue(exercise['reps'])
+        worked = {day: set().union(*(NAMED[t] for t in mine.titles)) if mine.titles else {'push', 'pull', 'legs'}
+                  for day, mine in own.items() if 'strength' in mine.kinds}
+        worked.update(lifting)
+        for day, muscles in lifting.items():
+            for next_to in ((day - 1) % 7, (day + 1) % 7):
+                self.assertFalse(muscles & worked.get(next_to, set()), 'muscles get a day in between')
+
+    def random_week_of_their_own(self, rng):
+        own = {}
+        for day in rng.sample(range(7), rng.choice([0, 0, 1, 3, 7])):
+            kind = rng.choice(activity.KINDS)
+            titles = (rng.choice(list(NAMED)),) if kind == 'strength' and rng.random() < 0.7 else ()
+            own[day] = activity.Own(rng.choice([15, 45, 90]), frozenset({kind}), rng.random() < 0.3, titles)
+        return own
+
+
+class RandomPeopleActivityTests(ActivityChecks, SimpleTestCase):
     def test_every_week_respects_what_the_person_said(self):
-        built, suggested = Counter(), set()
+        built, suggested, names = Counter(), set(), set()
         for seed in range(1500):
             rng = random.Random(seed)
-            answers = self.random_answers(rng)
-            own = {
-                day: activity.Own(rng.choice([15, 45, 90]), frozenset({rng.choice(activity.KINDS)}), rng.random() < 0.3)
-                for day in rng.sample(range(7), rng.choice([0, 0, 1, 3, 7]))
-            }
+            answers, own = self.random_answers(rng), self.random_week_of_their_own(rng)
             known = facts(answers)
             limits = activity_limits(known)
             if limits.stops:
@@ -165,12 +217,14 @@ class RandomPeopleActivityTests(SimpleTestCase):
             week = activity.build_week(known, limits, own, rng)
             built['week' if week else 'nothing'] += 1
             suggested |= {key for entry in week for key in entry['built_from']}
+            names |= {entry['title'] for entry in week}
             with self.subTest(seed=seed):
                 self.check(answers, own, week)
         self.assertGreater(built['week'], 700, built)
         self.assertGreater(built['stopped'], 100, built)
         tags = {tag for key in suggested for tag in ('impact', 'heavy', 'contact', 'balance', 'seated') if getattr(ITEMS[key], tag)}
         self.assertEqual(len(tags), 5, 'demanding items came up, so the checks above were real')
+        self.assertLessEqual({'Upper A', 'Push', 'Pull'}, names, 'split weeks came up too')
 
 
 class ActivityWeekTests(SimpleTestCase):
@@ -190,6 +244,16 @@ class ActivityWeekTests(SimpleTestCase):
             for focus in ('get_stronger', 'improve_endurance', 'improve_mobility')
         ]
         people += [{'activity.mobility_limitations': ['uses_mobility_aid']}, {'environment.locations': ['home']}]
+        people += [{  # three full-body days at home with bands
+            'environment.equipment': ['resistance_bands'], 'environment.locations': ['home'], 'goals.focus_areas': ['build_muscle'],
+            'activity.current_level': 'moderately_active', 'activity.training_history': history,
+        } for history in ('new_to_exercise', 'some_experience')]
+        # Lifters with a full gym, with a few things at home, and with a sore shoulder.
+        people += [
+            {**LIFTER, 'environment.equipment': equipment, 'environment.locations': places, **more}
+            for equipment, places in (([], ['gym']), (['dumbbells', 'bench'], ['home']), (['resistance_bands', 'dumbbells', 'bench'], ['home']))
+            for more in ({}, {'health.injuries': [{'area': 'shoulder', 'status': 'current'}]})
+        ]
         suggested = {
             key for answers in people for seed in range(40)
             for entry in activity_week(answers, seed=seed) for key in entry['built_from']
@@ -202,9 +266,74 @@ class ActivityWeekTests(SimpleTestCase):
         self.assertEqual({entry['time_of_day'] for entry in week}, {'evening'})
         strength = next(entry for entry in week if entry['activity'] == 'strength_training')
         self.assertGreaterEqual(len(strength['built_from']), 4)
-        for key in strength['built_from']:
-            self.assertIn(ITEMS[key].name, strength['details'])
+        names = [exercise['name'] for exercise in strength['exercises']]
+        self.assertEqual(len(names), len(set(names)), 'no exercise twice')
         self.assertTrue(all(entry['details'] for entry in week))
+
+    def test_an_experienced_lifter_who_runs_gets_a_split_week_with_runs_and_a_rest_day(self):
+        for seed in range(12):
+            week = activity_week(LIFTER, seed=seed)
+            lifting = [e for e in week if e['activity'] == 'strength_training']
+            self.assertEqual(
+                [e['title'].split(' \u2014 ')[0] for e in lifting], ['Upper A', 'Lower A', 'Push', 'Pull', 'Lower B'])
+            runs = [e for e in week if e['activity'] == 'running']
+            self.assertEqual([e['title'] for e in sorted(runs, key=lambda e: e['minutes'])], ['Short easy run', 'Longer easy run'])
+            self.assertEqual(len({e['day'] for e in week}), 6, 'one day off')
+            both = {e['day'] for e in runs} & {e['day'] for e in lifting}
+            self.assertEqual(len(both), 1, 'a run in the morning and lifting later')
+            self.assertEqual([e['time_of_day'] for e in week if e['day'] in both], ['morning', 'evening'])
+            for session in lifting:
+                self.assertIn(len(session['exercises']), (5, 6))
+            upper = lifting[0]['exercises']
+            self.assertEqual((upper[0]['sets'], upper[0]['reps']), (3, '5\u20138'), 'heavy compound work first')
+
+    def test_a_run_and_lifting_share_a_day_only_when_it_has_time_for_both(self):
+        # Their own upper body session rules out the Pull that would go with the run on the days next to it.
+        own = {0: activity.Own(60, frozenset({'strength'}), titles=('Upper A',))}
+        for long_day in range(1, 7):
+            diary = {day: 90 if i == long_day else 60 for i, day in enumerate(DAYS)}
+            sessions = Counter(e['day'] for e in activity_week({**LIFTER, 'schedule.weekly_availability': diary}, own))
+            self.assertEqual({day for day, count in sessions.items() if count > 1}, {long_day} - {1, 6})
+
+    def test_muscle_as_any_goal_gets_a_split_unless_endurance_comes_first(self):
+        # Losing fat first and building muscle second, training five days with two off.
+        cutting = {**LIFTER, 'activity.current_level': 'moderately_active', 'activity.sessions_per_week_now': 5,
+                   'activity.rest_days_per_week': 2, 'activity.preferred_activities': ['walking'],
+                   'goals.focus_areas': ['lose_body_fat', 'build_muscle']}
+        week = activity_week(cutting)
+        self.assertEqual(
+            [e['title'].split(' \u2014 ')[0] for e in week if e['exercises']], ['Upper A', 'Lower A', 'Upper B', 'Lower B'])
+        self.assertEqual(len(week), 5)
+        endurance = activity_week({**cutting, 'goals.focus_areas': ['improve_endurance', 'build_muscle']})
+        self.assertFalse({'Upper A', 'Push', 'Pull'} & {e['title'] for e in endurance})
+
+    def test_without_heavy_weights_there_are_no_low_rep_ranges(self):
+        for answer in ({'health.clinician_activity_advice': ['avoid_heavy_lifting']},
+                       {'health.clinician_activity_advice': ['low_intensity_only']}, {'health.conditions': None}):
+            with self.subTest(answer=answer):
+                lifting = [e for e in activity_week({**LIFTER, **answer}) if e['exercises']]
+                self.assertTrue(lifting)
+                for session in lifting:
+                    lowest = [int(x['reps'].split('\u2013')[0]) for x in session['exercises'] if ' s' not in x['reps']]
+                    self.assertTrue(all(reps >= 10 for reps in lowest), session['exercises'])
+                    self.assertNotIn('add a little weight', session['details'])
+
+    def test_their_own_split_sessions_are_not_suggested_again(self):
+        own = {
+            0: activity.Own(60, frozenset({'strength'}), titles=('Upper A',)),
+            2: activity.Own(60, frozenset({'strength'}), titles=('Lower A',)),
+        }
+        titles = {e['title'].split(' \u2014 ')[0] for seed in range(8) for e in activity_week(LIFTER, own, seed)}
+        self.assertFalse(titles & {'Upper A', 'Lower A'})
+        self.assertLessEqual({'Push', 'Pull', 'Lower B'}, titles)
+
+    def test_short_days_get_shorter_sessions(self):
+        week = activity_week({**LIFTER, 'schedule.weekly_availability': {day: 25 for day in DAYS}}, seed=3)
+        lifting = [e for e in week if e['activity'] == 'strength_training']
+        self.assertTrue(lifting)
+        for session in lifting:
+            self.assertLessEqual(session['minutes'], 25)
+            self.assertLessEqual(sum(x['sets'] for x in session['exercises']), 9)
 
     def test_what_someone_wants_shapes_the_week(self):
         def strength_share(focus):
@@ -301,7 +430,9 @@ class ActivityWeekTests(SimpleTestCase):
         self.assertGreater(len(weeks), 4)
 
 
-class RandomPeopleMealTests(SimpleTestCase):
+class MealChecks:
+    """A random person, and what has to hold for any meals that are suggested to them."""
+
     # What people write, and every ingredient that contains it (or, for the second list, often
     # carries traces of it). By hand, so it does not depend on the groups in the library.
     CONTAINS = {
@@ -329,36 +460,32 @@ class RandomPeopleMealTests(SimpleTestCase):
         'eggetarian': {'white_fish', 'salmon', 'tuna', 'prawns', 'chicken'},
         'pescatarian': {'chicken'}, 'omnivore': set(), 'flexitarian': set(),
     }
+    # Not to be eaten raw, or dry. By hand.
+    HAS_TO_BE_COOKED = {
+        'chicken', 'eggs', 'white_fish', 'salmon', 'prawns', 'rice', 'rice_noodles', 'pasta', 'wheat_flour', 'gram_flour',
+        'semolina', 'broken_wheat', 'couscous', 'quinoa', 'lentils', 'toor_dal', 'moong_dal', 'urad_dal', 'kidney_beans',
+        'potato', 'sweet_potato', 'soya_chunks', 'moong_sprouts', 'aubergine', 'okra', 'green_beans',
+    }
 
-    def test_every_week_respects_what_the_person_said(self):
-        served = 0
-        for seed in range(500):
-            rng = random.Random(seed)
-            allergies = rng.sample(list(self.CONTAINS), rng.choice([0, 0, 1, 2, 3]))
-            intolerances = rng.sample(list(self.CONTAINS), rng.choice([0, 0, 1, 2]))
-            pattern = rng.choice(options('food.dietary_pattern'))
-            answers = {
-                'food.allergies': allergies, 'food.intolerances': intolerances, 'food.dietary_pattern': pattern,
-                'food.disliked_foods': rng.sample(['spinach', 'mushrooms', 'okra', 'paneer', 'bananas'], rng.choice([0, 1, 2])),
-                'food.liked_foods': rng.sample(['chickpeas', 'rice', 'dal', 'eggs'], rng.choice([0, 1, 2])),
-                'food.meal_slots': some(rng, 'food.meal_slots', 6) or None,
-                'food.cooking_resources': some(rng, 'food.cooking_resources'),
-                'food.cooking_time': one(rng, 'food.cooking_time'), 'food.budget': one(rng, 'food.budget'),
-                'food.cultural_preferences': rng.choice([None, [], ['no_onion_or_garlic'], ['halal'], ['kosher']]),
-                'health.conditions': rng.choice([None, [], ['high_blood_pressure']]),
-            }
-            own = {(rng.randrange(7), slot) for slot in rng.sample(options('food.meal_slots'), rng.choice([0, 1, 3]))}
-            known = facts(answers)
-            limits = nutrition_limits(known)
-            self.assertEqual(limits.stops, ())
-            week, gaps = nutrition.build_week(known, limits, own, rng)
-            served += len(week)
-            with self.subTest(seed=seed):
-                self.check(answers, own, week, gaps)
-        self.assertGreater(served, 5000)
+    def random_person(self, rng):
+        allergies = rng.sample(list(self.CONTAINS), rng.choice([0, 0, 1, 2, 3]))
+        intolerances = rng.sample(list(self.CONTAINS), rng.choice([0, 0, 1, 2]))
+        pattern = rng.choice(options('food.dietary_pattern'))
+        answers = {
+            'food.allergies': allergies, 'food.intolerances': intolerances, 'food.dietary_pattern': pattern,
+            'food.disliked_foods': rng.sample(['spinach', 'mushrooms', 'okra', 'paneer', 'bananas'], rng.choice([0, 1, 2])),
+            'food.liked_foods': rng.sample(['chickpeas', 'rice', 'dal', 'eggs'], rng.choice([0, 1, 2])),
+            'food.meal_slots': some(rng, 'food.meal_slots', 6) or None,
+            'food.cooking_resources': some(rng, 'food.cooking_resources'),
+            'food.cooking_time': one(rng, 'food.cooking_time'), 'food.budget': one(rng, 'food.budget'),
+            'food.cultural_preferences': rng.choice([None, [], ['no_onion_or_garlic'], ['halal'], ['kosher']]),
+            'health.conditions': rng.choice([None, [], ['high_blood_pressure']]),
+        }
+        own = {(rng.randrange(7), slot) for slot in rng.sample(options('food.meal_slots'), rng.choice([0, 1, 3]))}
+        return answers, own
 
     def check(self, answers, own, week, gaps):
-        ingredients = {i for entry in week for key in entry['built_from'] for i in MEALS[key].ingredients}
+        ingredients = set().union(*map(made_of, week))
         for allergy in answers['food.allergies']:
             contains, traces = self.CONTAINS[allergy]
             self.assertFalse(ingredients & {*contains, *traces}, f'allergic to {allergy}')
@@ -373,20 +500,40 @@ class RandomPeopleMealTests(SimpleTestCase):
             self.assertFalse(ingredients & {'onion', 'garlic'})
         if 'kosher' in customs:
             for entry in week:
-                self.assertFalse({'chicken'} <= set(MEALS[entry['built_from'][0]].ingredients) and 'curd' in MEALS[entry['built_from'][0]].ingredients)
+                self.assertFalse('chicken' in made_of(entry) and made_of(entry) & set(self.CONTAINS['milk'][0]))
         kitchen = answers['food.cooking_resources']
         if kitchen is not None and not set(kitchen) - {'no_cooking_facilities', 'blender'}:
-            self.assertTrue(all(not MEALS[e['built_from'][0]].tools for e in week), 'nothing to cook with')
+            self.assertFalse(ingredients & self.HAS_TO_BE_COOKED, 'nothing to cook with')
+        if answers['health.conditions'] != []:
+            self.assertFalse(ingredients & {'soy_sauce', 'cheese'}, 'plain food only')
 
         slots = answers['food.meal_slots'] or ['breakfast', 'lunch', 'dinner']
         filled = [(e['day'], e['slot']) for e in week]
         self.assertEqual(len(filled), len(set(filled)))
         self.assertFalse(set(filled) & own, "never over the person's own")
-        expected = {(day, slot) for day in range(7) for slot in slots if slot not in gaps} - own
-        self.assertEqual(set(filled), expected, 'every meal they have is covered or reported as a gap')
+        to_fill = {(day, slot) for day in range(7) for slot in slots} - own
+        self.assertLessEqual(set(filled), to_fill)
+        self.assertEqual({slot for _, slot in to_fill - set(filled)}, set(gaps), 'what is not covered is reported')
         for entry in week:
-            for ingredient in MEALS[entry['built_from'][0]].ingredients:
-                self.assertIn(INGREDIENTS[ingredient].name, entry['details'], 'everything in it is on the page')
+            for ingredient in made_of(entry):
+                name = 'egg' if ingredient == 'eggs' else INGREDIENTS[ingredient].name
+                self.assertIn(name, entry['details'], 'everything in it is on the page')
+
+
+class RandomPeopleMealTests(MealChecks, SimpleTestCase):
+    def test_every_week_respects_what_the_person_said(self):
+        served = 0
+        for seed in range(500):
+            rng = random.Random(seed)
+            answers, own = self.random_person(rng)
+            known = facts(answers)
+            limits = nutrition_limits(known)
+            self.assertEqual(limits.stops, ())
+            week, gaps = nutrition.build_week(known, limits, dict.fromkeys(own), rng)
+            served += len(week)
+            with self.subTest(seed=seed):
+                self.check(answers, own, week, gaps)
+        self.assertGreater(served, 5000)
 
 
 class MealWeekTests(SimpleTestCase):

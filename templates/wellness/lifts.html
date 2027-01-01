@@ -1,0 +1,57 @@
+{% extends 'base.html' %}
+{% block title %}Exercise weights — Feel Good{% endblock %}
+
+{% block content %}
+<a class="back-link" href="{% url 'activity' %}">&larr; Back to Activity</a>
+
+<div class="page-header page-header-actions">
+  <div>
+    <h1>Exercise weights</h1>
+    <p class="subtitle">What you lift for each exercise, and how it has moved.</p>
+  </div>
+  <a class="btn btn-secondary" href="{% url 'lift_log' %}">Log any exercise</a>
+</div>
+{% include 'wellness/_tabs.html' with current='lifts' %}
+
+{% if sessions %}
+<section class="card mb-2" aria-labelledby="sessions-title">
+  <h2 class="card-title" id="sessions-title">Log a session from your week</h2>
+  <ul class="session-links">
+    {% for session in sessions %}
+    <li><a class="btn btn-sm {% if session.today %}btn-primary{% else %}btn-secondary{% endif %}" href="{{ session.url }}">{{ session.day }}: {{ session.title }}</a></li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<h2 class="section-title">Your exercises</h2>
+{% if lifts %}
+<div class="card table-wrap">
+  <table>
+    <thead>
+      <tr>
+        <th scope="col">Exercise</th><th scope="col">Latest</th><th scope="col">Since last time</th>
+        <th scope="col">Since you started</th><th scope="col">Best</th><th scope="col">Last done</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for lift in lifts %}
+      <tr>
+        <th scope="row" class="lift-name"><a href="{{ lift.url }}">{{ lift.name }}</a></th>
+        <td><strong>{{ lift.latest }}</strong></td>
+        <td>{{ lift.since_last|default:"—" }}</td>
+        <td>{{ lift.since_first|default:"—" }}</td>
+        <td>{{ lift.best }}</td>
+        <td>{{ lift.date|date:"j M Y" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<div class="card empty-state">
+  <h3>Nothing logged yet</h3>
+  <p>{% if sessions %}Pick a session above and enter the weight you used for each exercise.{% else %}<a href="{% url 'activity' %}">Plan a strength session</a> or log any exercise to get started.{% endif %}</p>
+</div>
+{% endif %}
+{% endblock %}
